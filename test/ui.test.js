@@ -49,15 +49,27 @@ test('step 1 first: no billing method picked, steps 2–3 and results hidden', (
   assert.match($('#rateSource').textContent, /查核日 2026-12-13/);
 });
 
+const stepState = () => [...doc.querySelectorAll('#progress li')].map((li) => (
+  li.getAttribute('aria-current') === 'step' ? 'current' : li.classList.contains('done') ? 'done' : li.classList.contains('locked') ? 'locked' : 'todo'));
+
+test('step progress: only step 1 is open before a billing method is picked', () => {
+  assert.deepEqual(stepState(), ['current', 'locked', 'locked', 'locked']);
+});
+
 test('step 2 for Taipower shows only bill inputs, no custom price fields', () => {
   choose('mode', 'taipower');
   assert.ok(shown('#step2'));
   assert.ok(shown('#step3'));
   assert.ok(shown('#results'));
   assert.equal(shown('#customFields'), false);
-  assert.equal($('#step2Title').textContent, '2. 台電帳單');
+  assert.equal($('#step2Title').textContent, '台電帳單');
+  assert.equal($('#step2 .step-num').textContent, '2');
   assert.match($('#billAmountHint').textContent, /每度平均電價分攤/);
   assert.match(results(), /即時顯示/);
+});
+
+test('step progress: picking a method moves on to the bill', () => {
+  assert.deepEqual(stepState(), ['done', 'current', 'todo', 'todo']);
 });
 
 test('custom price: the year-round vs seasonal choice sits in step 1 with the billing method', () => {
@@ -83,7 +95,7 @@ test('season picker shows only for seasonal custom prices (and always in Taipowe
 });
 
 test('custom step 2: charge total in the kWh row, Taipower bill in its own labelled cap-check block', () => {
-  assert.equal($('#step2Title').textContent, '2. 用電度數與應收總額');
+  assert.equal($('#step2Title').textContent, '用電度數與應收總額');
   assert.ok(shown('#chargeField'));
   assert.ok($('[name="chargeAmount"]').readOnly);
   assert.equal($('[name="chargeAmount"]').closest('.row').id, 'kwhRow');
@@ -100,7 +112,7 @@ test('Taipower step 2 is unchanged: bill amount back beside total kWh, no charge
   assert.equal(shown('#customFields'), false);
   assert.equal(shown('#chargeField'), false);
   assert.equal(shown('#capCheck'), false);
-  assert.equal($('#step2Title').textContent, '2. 台電帳單');
+  assert.equal($('#step2Title').textContent, '台電帳單');
   assert.equal($('#billAmountLabel').textContent, '帳單金額 NT$');
   const row = $('#kwhRow');
   assert.deepEqual([...row.querySelectorAll('input')].map((i) => i.name), ['totalKwh', 'chargeAmount', 'billAmount']);
@@ -133,7 +145,8 @@ test('Taipower mode end to end: reconciles to the bill and builds the LINE messa
 test('each room gets its own LINE message and link, and the combined message stays', async () => {
   const cards = [...doc.querySelectorAll('#results .room-share')];
   assert.equal(cards.length, 3);
-  assert.deepEqual(cards.map((c) => c.querySelector('summary').textContent), ['A：$510', 'B：$624', 'C：$681']);
+  assert.deepEqual(cards.map((c) => [c.querySelector('.name').textContent, c.querySelector('.money').textContent]),
+    [['A', '$510'], ['B', '$624'], ['C', '$681']]);
   const b = cards[1];
   const msg = b.querySelector('textarea').value;
   assert.match(msg, /^⚡ 115年10–11月 電費：B\n應繳：\$624/);
@@ -150,6 +163,31 @@ test('each room gets its own LINE message and link, and the combined message sta
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(copied.at(-1), link);
   assert.match(b.textContent, /已複製連結/);
+});
+
+test('result visuals: step 4 current, big total, usage bar, room cards with share, tier staircase', () => {
+  assert.deepEqual(stepState(), ['done', 'done', 'done', 'current']);
+  assert.equal($('.hero-amount').textContent, '$1,815');
+  assert.equal(doc.querySelectorAll('.stack span').length, 4); // 3 rooms + public
+  assert.match($('.stack').getAttribute('aria-label'), /A 200 度，B 250 度，C 275 度，公共 75 度/);
+  const cards = [...doc.querySelectorAll('.room-card')];
+  assert.deepEqual(cards.map((c) => c.querySelector('.money').textContent), ['$510', '$624', '$681']);
+  assert.match(cards[1].textContent, /自用 250 度 ＋ 公共 25 度・佔本期 34%/);
+  assert.notEqual(cards[0].style.getPropertyValue('--room-color'), cards[1].style.getPropertyValue('--room-color'));
+  const chart = $('.tier-chart');
+  assert.equal(chart.querySelectorAll('rect').length, 3); // 240 + 420 + 140 kWh
+  assert.match(chart.getAttribute('aria-label'), /240 度 × 1\.78 元，420 度 × 2\.26 元，140 度 × 3\.13 元；平均每度 2\.2688 元/);
+  assert.ok(chart.querySelector('.avg-line'));
+  assert.equal(chart.querySelector('.price-line'), null); // no landlord price in Taipower mode
+});
+
+test('LINE buttons open LINE share with exactly the copied message', () => {
+  const card = doc.querySelectorAll('#results .room-share')[1];
+  const a = card.querySelector('a.line-btn');
+  const url = new URL(a.href);
+  assert.equal(url.origin + url.pathname, 'https://line.me/R/share');
+  assert.equal(url.searchParams.get('text'), card.querySelector('textarea').value);
+  assert.equal(new URL($('.combined a.line-btn').href).searchParams.get('text'), $('#lineAll').value);
 });
 
 test('bill amount auto-fills from total kWh, follows season and months, and can be overridden', () => {
@@ -238,6 +276,19 @@ test('custom year-round overcharge shows the warning numbers', () => {
   assert.match(warn.textContent, /每度最高可收 2\.26 元/);
 });
 
+test('overcharge note offers a one-tap fix to the legal max, and the chart shows the price line', () => {
+  const chart = $('.tier-chart');
+  assert.match(chart.querySelector('.price-text').textContent, /你的價格 5 元／度/);
+  const fix = $('.banner.warn button');
+  assert.match(fix.textContent, /改成每度 2\.26 元（合法上限）/);
+  fix.click();
+  assert.equal($('[name="flat"]').value, '2.26');
+  assert.equal($('.banner.warn'), null);
+  assert.match($('.banner.ok').textContent, /價格在合法範圍內/);
+  type($('[name="flat"]'), '5');
+  assert.ok($('.banner.warn'));
+});
+
 test('custom mode: the Taipower bill changes only the cap check, never what rooms pay', () => {
   const bill = $('[name="billAmount"]');
   type(bill, '4000'); // cap 4000 / 800 = 5 → $5 is now allowed
@@ -293,6 +344,7 @@ test('invalid readings show an error, not a result', () => {
   type(room.querySelector('[data-f="curr"]'), '900');
   assert.match(results(), /A：本期讀數不可小於上期讀數/);
   assert.equal($('#lineAll'), null);
+  assert.deepEqual(stepState(), ['done', 'done', 'current', 'todo']);
 });
 
 test('add / remove rooms, capped at 10', () => {

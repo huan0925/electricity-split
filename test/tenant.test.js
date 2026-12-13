@@ -35,6 +35,9 @@ test('shared link shows only that room, with no calculator and no other rooms', 
   assert.match(text, /每間 25 度/);
   assert.match(text, /\(250 \+ 25\) 度 × \$1,815 ÷ 800 度 = 623\.91 → \$624（尾差 \+1）/);
   assert.doesNotMatch(text, /\$510|\$681/);
+  assert.match(text, /你的用電 250 度 ＋ 公共分攤 25 度/);
+  assert.match($('.verified').textContent, /已自動核對/);
+  assert.equal($('#progress').hidden, true);
   [...doc.querySelectorAll('#tenant button')].find((b) => b.textContent.includes('複製')).click();
   await new Promise((res) => setTimeout(res, 0));
   assert.match(copied.at(-1), /應繳：\$624/);
@@ -52,4 +55,5 @@ test('clearing the fragment returns to the calculator', () => {
   window.dispatchEvent(new window.HashChangeEvent('hashchange'));
   assert.equal($('#tenant').hidden, true);
   assert.equal($('#form').hidden, false);
+  assert.equal($('#progress').hidden, false);
 });
