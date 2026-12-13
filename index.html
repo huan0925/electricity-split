@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>分表電費分攤計算｜台電累進電價・合法上限檢查</title>
+  <meta name="description" content="房東免費工具：依台電帳單分攤各房電費、公共電平分、檢查每度電價是否超過合法上限，一鍵複製 LINE 訊息。">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>⚡ 分表電費分攤</h1>
+    <p class="lead">輸入台電帳單與各房分表讀數，算出每間應收金額，總額對得上帳單，一鍵複製到 LINE。</p>
+  </header>
+
+  <main>
+    <form id="form" autocomplete="off" novalidate>
+      <section class="card">
+        <h2>1. 台電帳單</h2>
+        <label>帳期名稱（選填）
+          <input name="periodLabel" placeholder="例：115年10–11月">
+        </label>
+        <div class="row">
+          <label>抄表週期
+            <select name="months">
+              <option value="2" selected>雙月（兩個月一期）</option>
+              <option value="1">單月</option>
+            </select>
+          </label>
+          <label>季別
+            <select name="season">
+              <option value="nonSummer">非夏月（10/1–5/31）</option>
+              <option value="summer">夏月（6/1–9/30）</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label>帳單總度數
+            <input name="totalKwh" inputmode="numeric" placeholder="例：800">
+          </label>
+          <label>帳單金額 NT$（建議填）
+            <input name="billAmount" inputmode="numeric" placeholder="空白則依費率估算">
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. 各房分表讀數</h2>
+        <div id="rooms"></div>
+        <button type="button" id="addRoom" class="secondary">＋ 新增房間</button>
+      </section>
+
+      <section class="card">
+        <h2>3. 收費方式</h2>
+        <label class="choice"><input type="radio" name="mode" value="taipower" checked>
+          依台電帳單平均電價分攤（建議，合法且總額剛好等於帳單）</label>
+        <label class="choice"><input type="radio" name="mode" value="custom">
+          房東自訂每度價格</label>
+        <div id="customFields" hidden>
+          <label class="choice"><input type="radio" name="pricing" value="flat" checked> 全年同價</label>
+          <label class="choice"><input type="radio" name="pricing" value="seasonal"> 夏月／非夏月不同價</label>
+          <div class="row" id="flatPrice">
+            <label>每度 NT$<input name="flat" inputmode="decimal" placeholder="例：5"></label>
+          </div>
+          <div class="row" id="seasonalPrice" hidden>
+            <label>夏月每度 NT$<input name="summer" inputmode="decimal" placeholder="例：5.5"></label>
+            <label>非夏月每度 NT$<input name="nonSummer" inputmode="decimal" placeholder="例：4.5"></label>
+          </div>
+        </div>
+      </section>
+    </form>
+
+    <section class="card" id="results" aria-live="polite"></section>
+  </main>
+
+  <footer>
+    <p><strong>法規提醒：</strong>依內政部「住宅租賃定型化契約應記載及不得記載事項」（113年7月15日起適用於新簽租約），以度數計費者，每度電費不得超過該租賃標的電費單之當期每度平均電價；113年7月15日前已簽訂之租約不溯及適用。</p>
+    <p><strong>免責聲明：</strong>本工具僅供試算參考，不構成法律意見，實際應以台電帳單及租約為準。資料只在你的瀏覽器中計算，不會上傳。</p>
+    <p id="rateSource"></p>
+  </footer>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

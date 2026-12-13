@@ -1,0 +1,109 @@
+// UI smoke test: loads the real index.html, runs the real app.js against jsdom, types like a user.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const dom = new JSDOM(html, { url: 'https://example.test/' });
+const { window } = dom;
+const copied = [];
+Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async (t) => { copied.push(t); } } });
+for (const k of ['document', 'FormData', 'Node']) globalThis[k] = window[k];
+Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });
+
+await import('../src/app.js');
+const doc = window.document;
+const $ = (s) => doc.querySelector(s);
+const results = () => $('#results').textContent;
+
+function type(el, value) {
+  el.value = value;
+  el.dispatchEvent(new window.Event('input', { bubbles: true }));
+}
+function choose(name, value) {
+  const el = doc.querySelector(`input[name="${name}"][value="${value}"]`);
+  el.checked = true;
+  el.dispatchEvent(new window.Event('change', { bubbles: true }));
+}
+function fillRooms(rows) {
+  const els = [...doc.querySelectorAll('#rooms .room')];
+  rows.forEach(([name, prev, curr], i) => {
+    type(els[i].querySelector('[data-f="name"]'), name);
+    type(els[i].querySelector('[data-f="prev"]'), prev);
+    type(els[i].querySelector('[data-f="curr"]'), curr);
+  });
+}
+
+test('starts with 3 rooms, a hint, and the rate source date', () => {
+  assert.equal(doc.querySelectorAll('#rooms .room').length, 3);
+  assert.match(results(), /即時顯示/);
+  assert.match($('#rateSource').textContent, /查核日 2026-12-13/);
+});
+
+test('Taipower mode end to end: reconciles to the bill and builds the LINE message', async () => {
+  $('[name="season"]').value = 'nonSummer';
+  type($('[name="periodLabel"]'), '115年10–11月');
+  type($('[name="totalKwh"]'), '800');
+  type($('[name="billAmount"]'), '1815');
+  fillRooms([['A', '1000', '1200'], ['B', '500', '750'], ['C', '0', '275']]);
+
+  assert.match(results(), /✔ 各房合計 \$1,815 ＝ 帳單 \$1,815/);
+  assert.match(results(), /與帳單相符/);
+  const msg = $('#results textarea').value;
+  assert.match(msg, /【A】\$510/);
+  assert.match(msg, /【B】\$624/);
+  assert.match(msg, /【C】\$681/);
+
+  [...doc.querySelectorAll('#results button')].find((b) => b.textContent.includes('一鍵複製')).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(copied.at(-1), msg);
+  assert.match(results(), /已複製/);
+});
+
+test('custom year-round overcharge shows the warning numbers', () => {
+  choose('mode', 'custom');
+  assert.equal($('#customFields').hidden, false);
+  type($('[name="flat"]'), '5');
+  const warn = $('.banner.warn');
+  assert.ok(warn, 'warning banner shown');
+  assert.match(warn.textContent, /每度 5 元 > 台電當期每度平均電價 2\.2688 元，每度多收 2\.7313 元，本期合計比帳單多收 \$2,185/);
+  assert.match(warn.textContent, /每度最高可收 2\.26 元/);
+});
+
+test('custom price at the legal max shows compliance instead', () => {
+  type($('[name="flat"]'), '2.26');
+  assert.equal($('.banner.warn'), null);
+  assert.match($('.banner.ok').textContent, /✔ 每度 2\.26 元 ≤ 台電當期每度平均電價 2\.2688 元/);
+});
+
+test('seasonal pricing toggles inputs and uses the season price', () => {
+  choose('pricing', 'seasonal');
+  assert.equal($('#seasonalPrice').hidden, false);
+  assert.equal($('#flatPrice').hidden, true);
+  type($('[name="summer"]'), '5.5');
+  type($('[name="nonSummer"]'), '2');
+  assert.match($('#results textarea').value, /每度收費：2 元（房東自訂，非夏月價）/);
+});
+
+test('invalid readings show an error, not a result', () => {
+  const room = doc.querySelectorAll('#rooms .room')[0];
+  type(room.querySelector('[data-f="curr"]'), '900');
+  assert.match(results(), /A：本期讀數不可小於上期讀數/);
+  assert.equal($('#results textarea'), null);
+});
+
+test('add / remove rooms, capped at 10', () => {
+  for (let i = 0; i < 12; i++) $('#addRoom').click();
+  assert.equal(doc.querySelectorAll('#rooms .room').length, 10);
+  assert.equal($('#addRoom').disabled, true);
+  doc.querySelector('#rooms .room .remove').click();
+  assert.equal(doc.querySelectorAll('#rooms .room').length, 9);
+});
+
+test('room names are rendered as text, never HTML', () => {
+  doc.querySelectorAll('#rooms .room').forEach((r, i) => { if (i > 2) r.remove(); });
+  fillRooms([['<img src=x onerror=alert(1)>', '1000', '1200'], ['B', '500', '750'], ['C', '0', '275']]);
+  assert.equal($('#results img'), null);
+  assert.match(results(), /<img src=x/);
+});

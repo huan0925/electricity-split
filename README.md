@@ -1,3 +1,31 @@
-# electricity-split
+# electricity-split — 分表電費分攤
 
-台灣分表電費分攤工具（房東 1–5 間房）。
+A free static web tool for small Taiwanese landlords (1–5 rooms) with one shared Taipower meter plus
+per-room sub-meters. Enter the bill and the sub-meter readings to get each room's amount. The page
+shows the full calculation, the room amounts add up to the bill, and the result can be copied as a
+LINE message in one click.
+
+- **Taipower mode (default)**: each room pays (own kWh + an equal share of public kWh) × the bill's
+  average price. Rounding uses the largest-remainder method, so the rooms add up exactly to the bill.
+- **Custom price mode**: one price all year, or separate summer and non-summer prices. The page
+  compares that price with the bill's 當期每度平均電價 (the legal cap for leases signed on or after
+  2024-07-15) and warns if the landlord would overcharge.
+- Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
+  the rates were verified.
+
+Docs: [grill decisions](docs/GRILL.md) · [spec](docs/SPEC.md) · [tickets](docs/TICKETS.md)
+
+## Run
+
+```sh
+npm start      # http://127.0.0.1:8080  (no build step)
+npm test       # node:test — engine, LINE message, form parsing, jsdom UI smoke test
+```
+
+You can host it on any static host (e.g. GitHub Pages) by serving the repo root. The only runtime
+files are `index.html`, `styles.css` and `src/*.js`. Nothing leaves the browser.
+
+## Updating rates
+
+All rates are in `src/rates.js`, along with `verifiedOn`. When Taipower changes residential rates,
+edit that file, update the expected values in `test/progressive.test.js`, and run `npm test`.
