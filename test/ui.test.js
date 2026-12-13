@@ -35,10 +35,41 @@ function fillRooms(rows) {
   });
 }
 
-test('starts with 3 rooms, a hint, and the rate source date', () => {
+const shown = (sel) => !$(sel).hidden;
+
+test('step 1 first: no billing method picked, steps 2–3 and results hidden', () => {
+  assert.equal(doc.querySelectorAll('input[name="mode"]:checked').length, 0);
+  assert.ok(shown('#step1'));
+  assert.equal(shown('#step2'), false);
+  assert.equal(shown('#step3'), false);
+  assert.equal(shown('#results'), false);
+  assert.equal(results(), '');
   assert.equal(doc.querySelectorAll('#rooms .room').length, 3);
-  assert.match(results(), /即時顯示/);
   assert.match($('#rateSource').textContent, /查核日 2026-12-13/);
+});
+
+test('step 2 for Taipower shows only bill inputs, no custom price fields', () => {
+  choose('mode', 'taipower');
+  assert.ok(shown('#step2'));
+  assert.ok(shown('#step3'));
+  assert.ok(shown('#results'));
+  assert.equal(shown('#customFields'), false);
+  assert.equal($('#step2Title').textContent, '2. 台電帳單');
+  assert.match($('#billAmountHint').textContent, /每度平均電價分攤/);
+  assert.match(results(), /即時顯示/);
+});
+
+test('step 2 for custom price adds price inputs and relabels the bill amount as the cap check', () => {
+  choose('mode', 'custom');
+  assert.ok(shown('#customFields'));
+  assert.ok(shown('#flatPrice'));
+  assert.equal(shown('#seasonalPrice'), false);
+  assert.equal($('#step2Title').textContent, '2. 台電帳單與自訂價格');
+  assert.match($('#billAmountLabel').textContent, /檢查上限/);
+  assert.match($('#billAmountHint').textContent, /合法每度上限/);
+  choose('mode', 'taipower');
+  assert.equal(shown('#customFields'), false);
+  assert.equal($('#step2Title').textContent, '2. 台電帳單');
 });
 
 test('Taipower mode end to end: reconciles to the bill and builds the LINE message', async () => {
@@ -77,6 +108,17 @@ test('custom price at the legal max shows compliance instead', () => {
   type($('[name="flat"]'), '2.26');
   assert.equal($('.banner.warn'), null);
   assert.match($('.banner.ok').textContent, /✔ 每度 2\.26 元 ≤ 台電當期每度平均電價 2\.2688 元/);
+});
+
+test('switching method keeps entered data; a leftover custom price never affects Taipower amounts', () => {
+  choose('mode', 'taipower');
+  assert.equal($('.banner.warn'), null);
+  assert.equal($('.banner.ok'), null);
+  assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815 ✔/);
+  assert.match($('#results textarea').value, /【A】\$510/);
+  choose('mode', 'custom');
+  assert.equal($('[name="flat"]').value, '2.26');
+  assert.match($('.banner.ok').textContent, /每度 2\.26 元/);
 });
 
 test('seasonal pricing toggles inputs and uses the season price', () => {

@@ -50,7 +50,28 @@ function readRaw() {
   };
 }
 
+// Step 2 copy per billing method; the bill amount means something different in each.
+const STEP2 = {
+  taipower: {
+    title: '2. 台電帳單',
+    billLabel: '帳單金額 NT$（建議填）',
+    billHint: '各房依「帳單金額 ÷ 總度數」的每度平均電價分攤；金額空白則依台電累進費率估算。',
+  },
+  custom: {
+    title: '2. 台電帳單與自訂價格',
+    billLabel: '帳單金額 NT$（用來檢查上限）',
+    billHint: '「帳單金額 ÷ 總度數」是合法每度上限，用來檢查你的自訂價格；金額空白則依台電累進費率估算。',
+  },
+};
+
 function syncVisibility(raw) {
+  const copy = STEP2[raw.mode]; // undefined until a billing method is picked in step 1
+  for (const id of ['step2', 'step3', 'results']) document.getElementById(id).hidden = !copy;
+  if (copy) {
+    document.getElementById('step2Title').textContent = copy.title;
+    document.getElementById('billAmountLabel').textContent = copy.billLabel;
+    document.getElementById('billAmountHint').textContent = copy.billHint;
+  }
   document.getElementById('customFields').hidden = raw.mode !== 'custom';
   document.getElementById('flatPrice').hidden = raw.pricing === 'seasonal';
   document.getElementById('seasonalPrice').hidden = raw.pricing !== 'seasonal';
@@ -89,6 +110,7 @@ function renderTiers(r) {
 
 function renderResult(raw) {
   resultsEl.replaceChildren();
+  if (!STEP2[raw.mode]) return;
   if (isEmpty(raw)) {
     resultsEl.append(h('h2', {}, '結果'), h('p', { class: 'lead' }, '輸入帳單總度數與各房讀數後，這裡會即時顯示分攤結果。'));
     return;

@@ -16,8 +16,18 @@ reconciled to the bill, ready to paste into LINE. Not a rent system.
 | Bill total kWh | Integer ≥ 1. |
 | Actual bill amount (NT$) | Integer ≥ 0, optional. |
 | Rooms (1–10) | name, previous reading, current reading (integers, current ≥ previous). |
-| Mode | `taipower` (default) or `custom`. |
+| Mode | `taipower` or `custom`. Chosen first (step 1); no default. |
 | Custom pricing | `flat` (default) price, or `seasonal` summer + non-summer prices. Price > 0 with at most 2 decimals. |
+
+## Flow
+1. **Choose billing method**: Taipower average price (recommended) or landlord custom per-kWh price.
+   Steps 2–3 and the result stay hidden until a method is chosen.
+2. **Method inputs**: bill fields (period, months, season, total kWh, bill amount) for both methods; the
+   custom price fields (flat / seasonal) only for `custom`. The bill-amount label and hint change to
+   say what the amount is used for: the split basis (`taipower`) or the legal-cap check (`custom`).
+3. **Rooms and result**: room readings, then the live result and LINE message.
+
+Switching method keeps every value entered. A fixed flat amount per room is not supported.
 
 ## Definitions
 - `roomKwh_i = current_i − previous_i`; `publicKwh = totalKwh − Σ roomKwh_i` (must be ≥ 0).

@@ -5,7 +5,10 @@ per-room sub-meters. Enter the bill and the sub-meter readings to get each room'
 shows the full calculation, the room amounts add up to the bill, and the result can be copied as a
 LINE message in one click.
 
-- **Taipower mode (default)**: each room pays (own kWh + an equal share of public kWh) × the bill's
+The page works in three steps: choose the billing method, fill in only the inputs that method needs,
+then enter the room readings and read the result.
+
+- **Taipower mode (recommended)**: each room pays (own kWh + an equal share of public kWh) × the bill's
   average price. Rounding uses the largest-remainder method, so the rooms add up exactly to the bill.
 - **Custom price mode**: one price all year, or separate summer and non-summer prices. The page
   compares that price with the bill's 當期每度平均電價 (the legal cap for leases signed on or after
