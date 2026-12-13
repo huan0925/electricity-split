@@ -48,8 +48,10 @@ test('Taipower mode end to end: reconciles to the bill and builds the LINE messa
   type($('[name="billAmount"]'), '1815');
   fillRooms([['A', '1000', '1200'], ['B', '500', '750'], ['C', '0', '275']]);
 
-  assert.match(results(), /✔ 各房合計 \$1,815 ＝ 帳單 \$1,815/);
+  assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815 ✔/);
   assert.match(results(), /與帳單相符/);
+  assert.match(results(), /電表 1,000 → 1,200，自用 200 度/); // readings shown on the page, not only in LINE
+  assert.match(results(), /\(250 \+ 25\) 度 × \$1,815 ÷ 800 度 = 623\.91 → \$624（尾差 \+1）/);
   const msg = $('#results textarea').value;
   assert.match(msg, /【A】\$510/);
   assert.match(msg, /【B】\$624/);
@@ -67,7 +69,7 @@ test('custom year-round overcharge shows the warning numbers', () => {
   type($('[name="flat"]'), '5');
   const warn = $('.banner.warn');
   assert.ok(warn, 'warning banner shown');
-  assert.match(warn.textContent, /每度 5 元 > 台電當期每度平均電價 2\.2688 元，每度多收 2\.7313 元，本期合計比帳單多收 \$2,185/);
+  assert.match(warn.textContent, /每度 5 元高於台電當期每度平均電價 2\.2688 元（每度多收 2\.7313 元），本期合計比帳單多收 \$2,185/);
   assert.match(warn.textContent, /每度最高可收 2\.26 元/);
 });
 
@@ -106,4 +108,18 @@ test('room names are rendered as text, never HTML', () => {
   fillRooms([['<img src=x onerror=alert(1)>', '1000', '1200'], ['B', '500', '750'], ['C', '0', '275']]);
   assert.equal($('#results img'), null);
   assert.match(results(), /<img src=x/);
+});
+
+test('the last room cannot be removed', () => {
+  const rows = () => doc.querySelectorAll('#rooms .room');
+  while (rows().length > 1) rows()[0].querySelector('.remove').click();
+  assert.equal(rows()[0].querySelector('.remove').disabled, true);
+  rows()[0].querySelector('.remove').click();
+  assert.equal(rows().length, 1);
+});
+
+test('footer legal note and disclaimer match the spec wording', () => {
+  const footer = doc.querySelector('footer').textContent;
+  assert.match(footer, /以度數計費者，每度電費不得超過該租賃標的電費單之當期每度平均電價；113年7月15日前已簽訂之租約不溯及適用。/);
+  assert.match(footer, /本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。/);
 });

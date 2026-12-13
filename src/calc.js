@@ -1,7 +1,8 @@
 // Pure calculation engine. All money math is integer (cents or whole NT$) so totals are exact.
 import { RATES } from './rates.js';
 
-const MAX_ROOMS = 10;
+export const MAX_ROOMS = 10;
+export const defaultRoomName = (i) => `房間${i + 1}`;
 
 const isNonNegInt = (x) => Number.isInteger(x) && x >= 0;
 export const roundHalfUp = (num, den) => Math.floor((2 * num + den) / (2 * den));
@@ -44,7 +45,7 @@ function validate(input) {
     readingsOk = false;
   } else {
     rooms.forEach((r, i) => {
-      const label = r.name || `房間${i + 1}`;
+      const label = r.name || defaultRoomName(i);
       if (!isNonNegInt(r.prev) || !isNonNegInt(r.curr)) {
         err('READING_INVALID', `${label}：電表讀數需為 0 以上的整數`);
         readingsOk = false;
@@ -123,7 +124,7 @@ export function computeSplit(input) {
   }
 
   rooms = rooms.map((r, i) => ({
-    name: input.rooms[i].name || `房間${i + 1}`,
+    name: input.rooms[i].name || defaultRoomName(i),
     prev: input.rooms[i].prev,
     curr: input.rooms[i].curr,
     kwh: roomKwh[i],

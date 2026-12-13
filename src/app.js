@@ -1,10 +1,12 @@
 // DOM wiring only: read form → computeSplit → render. All maths live in calc.js.
-import { computeSplit } from './calc.js';
+import { computeSplit, MAX_ROOMS, defaultRoomName } from './calc.js';
 import { toInput, toInt } from './form.js';
-import { formatLineMessage, fmtRatio, fmtInt, fmtMoney } from './message.js';
+import {
+  formatLineMessage, fmtInt, fmtMoney, fmtCents,
+  avgPriceText, publicShareText, roomFormulaText, readingsText, reconcileText, complianceText,
+} from './message.js';
 import { RATES, seasonForMonth } from './rates.js';
 
-const MAX_ROOMS = 10;
 const form = document.getElementById('form');
 const roomsEl = document.getElementById('rooms');
 const resultsEl = document.getElementById('results');
@@ -24,10 +26,10 @@ function h(tag, attrs = {}, ...children) {
 function addRoom() {
   if (roomsEl.children.length >= MAX_ROOMS) return;
   const row = h('div', { class: 'room' },
-    h('label', {}, '房間', h('input', { 'data-f': 'name', placeholder: `房間${roomsEl.children.length + 1}` })),
+    h('label', {}, '房間', h('input', { 'data-f': 'name', placeholder: defaultRoomName(roomsEl.children.length) })),
     h('label', {}, '上期讀數', h('input', { 'data-f': 'prev', inputmode: 'numeric' })),
     h('label', {}, '本期讀數', h('input', { 'data-f': 'curr', inputmode: 'numeric' })),
-    h('button', { type: 'button', class: 'remove', 'aria-label': '刪除此房間', onclick: () => { row.remove(); update(); } }, '✕'),
+    h('button', { type: 'button', class: 'remove', 'aria-label': '刪除此房間', onclick: () => { if (roomsEl.children.length > 1) { row.remove(); update(); } } }, '✕'),
     h('p', { class: 'kwh' }),
   );
   roomsEl.append(row);
@@ -56,7 +58,8 @@ function syncVisibility(raw) {
   [...roomsEl.children].forEach((row, i) => {
     const prev = toInt(row.querySelector('[data-f="prev"]').value);
     const curr = toInt(row.querySelector('[data-f="curr"]').value);
-    row.querySelector('[data-f="name"]').placeholder = `房間${i + 1}`;
+    row.querySelector('[data-f="name"]').placeholder = defaultRoomName(i);
+    row.querySelector('.remove').disabled = roomsEl.children.length <= 1;
     row.querySelector('.kwh').textContent = Number.isInteger(prev) && Number.isInteger(curr) && curr >= prev
       ? `本期用電 ${fmtInt(curr - prev)} 度` : '';
   });
@@ -76,7 +79,7 @@ function renderTiers(r) {
       h('tbody', {},
         p.rows.map((t) => h('tr', {},
           h('td', {}, t.to === null ? `${fmtInt(t.from)} 以上` : `${fmtInt(t.from)}–${fmtInt(t.to)}`),
-          h('td', {}, fmtInt(t.kwh)), h('td', {}, fmtRatio(t.rateCents, 100, 2)), h('td', {}, fmtRatio(t.amountCents, 100, 2)))),
+          h('td', {}, fmtInt(t.kwh)), h('td', {}, fmtCents(t.rateCents)), h('td', {}, fmtCents(t.amountCents)))),
         h('tr', { class: 'total-row' }, h('td', {}, '合計（四捨五入）'), h('td', {}, fmtInt(r.totalKwh)), h('td', {}), h('td', {}, fmtMoney(p.total))),
       ),
     ),
@@ -97,44 +100,34 @@ function renderResult(raw) {
     return;
   }
 
-  const avg = fmtRatio(r.cap.num, r.cap.den, 4);
   if (r.mode === 'custom') {
-    const price = fmtRatio(r.priceCents, 100, 2);
+    const text = complianceText(r);
     resultsEl.append(r.compliance.overcharge
-      ? h('div', { class: 'banner warn', role: 'alert' },
-        h('strong', {}, '⚠ 可能超收電費'), h('br'),
-        `每度 ${price} 元 > 台電當期每度平均電價 ${avg} 元，每度多收 ${fmtRatio(r.compliance.excessNum, r.compliance.excessDen, 4)} 元，`
-        + `本期合計比帳單多收 ${fmtMoney(Math.max(r.collectedMinusReference, 0))}。`
-        + `113年7月15日起簽訂之租約，每度最高可收 ${fmtRatio(r.cap.maxLegalCents, 100, 2)} 元。`)
-      : h('div', { class: 'banner ok' }, `✔ 每度 ${price} 元 ≤ 台電當期每度平均電價 ${avg} 元`));
+      ? h('div', { class: 'banner warn', role: 'alert' }, h('strong', {}, '可能超收電費'), h('br'), text)
+      : h('div', { class: 'banner ok' }, text));
   }
 
   resultsEl.append(h('dl', { class: 'summary' },
     h('dt', {}, r.reference.source === 'bill' ? '台電帳單金額' : '估算帳單金額'), h('dd', {}, fmtMoney(r.reference.total)),
-    h('dt', {}, '當期每度平均電價'), h('dd', {}, `${avg} 元`),
-    h('dt', {}, '合法每度上限（取到分）'), h('dd', {}, `${fmtRatio(r.cap.maxLegalCents, 100, 2)} 元`),
-    h('dt', {}, '公共用電'), h('dd', {}, `${fmtInt(r.publicKwh)} 度（每間 ${fmtRatio(r.publicKwh, r.rooms.length, 2)} 度）`),
+    h('dt', {}, '當期每度平均電價'), h('dd', {}, `${avgPriceText(r)} 元`),
+    h('dt', {}, '合法每度上限（取到分）'), h('dd', {}, `${fmtCents(r.cap.maxLegalCents)} 元`),
+    h('dt', {}, '公共用電'), h('dd', {}, `${fmtInt(r.publicKwh)} 度（每間 ${publicShareText(r)} 度）`),
   ));
   if (r.reference.source === 'estimated') {
     resultsEl.append(h('p', { class: 'lead' }, '未填帳單金額，以累進費率估算；請盡量填入帳單上的實際金額。'));
   }
 
-  const rate = r.mode === 'custom' ? `${fmtRatio(r.priceCents, 100, 2)} 元` : `${fmtMoney(r.reference.total)} ÷ ${fmtInt(r.totalKwh)} 度`;
   resultsEl.append(h('table', {},
     h('thead', {}, h('tr', {}, h('th', {}, '房間'), h('th', {}, '自用'), h('th', {}, '公共'), h('th', {}, '應收'))),
     h('tbody', {},
-      r.rooms.flatMap((x) => [
-        h('tr', {}, h('td', {}, x.name), h('td', {}, fmtInt(x.kwh)), h('td', {}, fmtRatio(r.publicKwh, r.rooms.length, 2)), h('td', {}, fmtMoney(x.amount))),
-        h('tr', {}, h('td', { class: 'formula', colspan: '4' },
-          `(${fmtInt(x.kwh)} + ${fmtRatio(r.publicKwh, r.rooms.length, 2)}) × ${rate} = ${fmtRatio(x.rawNum, x.rawDen, 2)} → ${fmtMoney(x.amount)}`
-          + (x.adjustment ? `（尾差 +${x.adjustment}）` : ''))),
+      r.rooms.flatMap((room) => [
+        h('tr', {}, h('td', {}, room.name), h('td', {}, fmtInt(room.kwh)), h('td', {}, publicShareText(r)), h('td', {}, fmtMoney(room.amount))),
+        h('tr', {}, h('td', { class: 'formula', colspan: '4' }, readingsText(room), h('br'), roomFormulaText(r, room))),
       ]),
       h('tr', { class: 'total-row' }, h('td', {}, '合計'), h('td', {}, fmtInt(r.roomKwhSum)), h('td', {}, fmtInt(r.publicKwh)), h('td', {}, fmtMoney(r.collected))),
     ),
   ));
-  resultsEl.append(h('p', {}, r.collectedMinusReference === 0
-    ? `✔ 各房合計 ${fmtMoney(r.collected)} ＝ 帳單 ${fmtMoney(r.reference.total)}`
-    : `各房合計 ${fmtMoney(r.collected)}，與帳單 ${fmtMoney(r.reference.total)} 差 ${r.collectedMinusReference > 0 ? '+' : '−'}${fmtMoney(Math.abs(r.collectedMinusReference))}`));
+  resultsEl.append(h('p', {}, reconcileText(r)));
   resultsEl.append(renderTiers(r));
 
   const text = formatLineMessage(r, { periodLabel: raw.periodLabel });
@@ -144,7 +137,6 @@ function renderResult(raw) {
   resultsEl.append(
     h('h2', {}, 'LINE 訊息'), box,
     h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '📋 一鍵複製'),
-    h('p', {}, h('a', { href: `https://line.me/R/share?text=${encodeURIComponent(text)}`, target: '_blank', rel: 'noopener' }, '或直接用 LINE 分享')),
     status,
   );
 }

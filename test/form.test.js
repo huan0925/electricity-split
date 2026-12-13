@@ -39,3 +39,11 @@ test('blank bill amount becomes null (estimate); full-width price is normalised'
   assert.equal(input.custom.flat, '5.5');
   assert.equal(computeSplit(input).priceCents, 550);
 });
+
+test('a comma in a price is rejected, not read as a thousands separator', () => {
+  const input = toInput({
+    months: '1', season: 'summer', totalKwh: '100', billAmount: '', mode: 'custom',
+    pricing: 'flat', flat: '2,26', summer: '', nonSummer: '', rooms: [{ name: 'A', prev: '0', curr: '100' }],
+  });
+  assert.deepEqual(computeSplit(input).errors.map((e) => e.code), ['PRICE']);
+});

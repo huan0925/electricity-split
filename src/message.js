@@ -16,62 +16,74 @@ export function fmtRatio(num, den, decimals = 2) {
 
 export const fmtInt = (n) => fmtRatio(n, 1, 0);
 export const fmtMoney = (n) => `$${fmtInt(n)}`;
-const fmtCents = (c) => fmtRatio(c, 100, 2);
+export const fmtCents = (c) => fmtRatio(c, 100, 2);
 const signedMoney = (n) => (n > 0 ? `+$${fmtInt(n)}` : n < 0 ? `−$${fmtInt(-n)}` : '$0');
 
 const SEASON_SHORT = { summer: '夏月', nonSummer: '非夏月' };
 const MONTHS_LABEL = { 1: '單月', 2: '雙月' };
 
-export function formatLineMessage(result, { periodLabel = '' } = {}) {
-  if (!result?.ok) return '';
-  const r = result;
+export const avgPriceText = (r) => fmtRatio(r.cap.num, r.cap.den, 4);
+export const publicShareText = (r) => fmtRatio(r.publicKwh, r.rooms.length, 2);
+
+/** "(200 + 25) 度 × $1,815 ÷ 800 度 = 510.47 → $510（尾差 +1）" — same text on the page and in LINE. */
+export function roomFormulaText(r, room) {
+  const rate = r.mode === 'custom'
+    ? `${fmtCents(r.priceCents)} 元`
+    : `${fmtMoney(r.reference.total)} ÷ ${fmtInt(r.totalKwh)} 度`;
+  const adj = room.adjustment ? `（尾差 +${room.adjustment}）` : '';
+  return `(${fmtInt(room.kwh)} + ${publicShareText(r)}) 度 × ${rate} = ${fmtRatio(room.rawNum, room.rawDen, 2)} → ${fmtMoney(room.amount)}${adj}`;
+}
+
+export function readingsText(room) {
+  return `電表 ${fmtInt(room.prev)} → ${fmtInt(room.curr)}，自用 ${fmtInt(room.kwh)} 度`;
+}
+
+export function reconcileText(r) {
+  return r.collectedMinusReference === 0
+    ? `合計 ${fmtMoney(r.collected)} ＝ 台電帳單 ${fmtMoney(r.reference.total)} ✔`
+    : `合計 ${fmtMoney(r.collected)}（台電帳單 ${fmtMoney(r.reference.total)}，差額 ${signedMoney(r.collectedMinusReference)}）`;
+}
+
+/** Custom mode only: the cap check sentence, prefixed ⚠ or ✔. */
+export function complianceText(r) {
+  const price = fmtCents(r.priceCents);
+  const avg = avgPriceText(r);
+  if (!r.compliance.overcharge) return `✔ 每度 ${price} 元 ≤ 台電當期每度平均電價 ${avg} 元`;
+  const excessTotal = r.collectedMinusReference > 0 ? `，本期合計比帳單多收 ${fmtMoney(r.collectedMinusReference)}` : '';
+  return `⚠ 每度 ${price} 元高於台電當期每度平均電價 ${avg} 元（每度多收 ${fmtRatio(r.compliance.excessNum, r.compliance.excessDen, 4)} 元）${excessTotal}。`
+    + `113年7月15日起簽訂之租約，每度最高可收 ${fmtCents(r.cap.maxLegalCents)} 元。`;
+}
+
+export const DISCLAIMER = '本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。';
+
+export function formatLineMessage(r, { periodLabel = '' } = {}) {
+  if (!r?.ok) return '';
   const n = r.rooms.length;
-  const avg = fmtRatio(r.cap.num, r.cap.den, 4);
   const billSuffix = `${MONTHS_LABEL[r.months]}・${SEASON_SHORT[r.season]}`;
+  const label = String(periodLabel ?? '').trim();
   const out = [];
 
-  const label = String(periodLabel ?? '').trim();
   out.push(`⚡ ${label ? `${label} ` : ''}電費分攤`);
   out.push(r.reference.source === 'bill'
     ? `台電帳單：${fmtInt(r.totalKwh)} 度／${fmtMoney(r.reference.total)}（${billSuffix}）`
     : `台電帳單：${fmtInt(r.totalKwh)} 度／約 ${fmtMoney(r.reference.total)}（依累進費率估算，${billSuffix}）`);
-  out.push(`每度平均電價：${fmtMoney(r.reference.total)} ÷ ${fmtInt(r.totalKwh)} 度 = ${avg} 元`);
+  out.push(`每度平均電價：${fmtMoney(r.reference.total)} ÷ ${fmtInt(r.totalKwh)} 度 = ${avgPriceText(r)} 元`);
   if (r.mode === 'custom') {
-    const kind = r.customPricing === 'seasonal'
-      ? `${SEASON_SHORT[r.season]}價` : '全年同價';
+    const kind = r.customPricing === 'seasonal' ? `${SEASON_SHORT[r.season]}價` : '全年同價';
     out.push(`每度收費：${fmtCents(r.priceCents)} 元（房東自訂，${kind}）`);
   }
-  const share = fmtRatio(r.publicKwh, n, 2);
-  out.push(`公共用電：${fmtInt(r.totalKwh)} − ${fmtInt(r.roomKwhSum)} = ${fmtInt(r.publicKwh)} 度，${n} 間平分，每間 ${share} 度`);
+  out.push(`公共用電：${fmtInt(r.totalKwh)} − ${fmtInt(r.roomKwhSum)} = ${fmtInt(r.publicKwh)} 度，${n} 間平分，每間 ${publicShareText(r)} 度`);
   out.push('');
 
   for (const room of r.rooms) {
-    const used = `(${fmtInt(room.kwh)} + ${share}) 度`;
-    const rate = r.mode === 'custom'
-      ? `${fmtCents(r.priceCents)} 元`
-      : `${fmtMoney(r.reference.total)} ÷ ${fmtInt(r.totalKwh)} 度`;
-    const adj = room.adjustment ? `（尾差 +${room.adjustment}）` : '';
     out.push(`【${room.name}】${fmtMoney(room.amount)}`);
-    out.push(`  電表 ${fmtInt(room.prev)} → ${fmtInt(room.curr)}，自用 ${fmtInt(room.kwh)} 度`);
-    out.push(`  ${used} × ${rate} = ${fmtRatio(room.rawNum, room.rawDen, 2)} → ${fmtMoney(room.amount)}${adj}`);
+    out.push(`  ${readingsText(room)}`);
+    out.push(`  ${roomFormulaText(r, room)}`);
   }
   out.push('');
-
-  if (r.collectedMinusReference === 0) {
-    out.push(`合計 ${fmtMoney(r.collected)} ＝ 台電帳單 ${fmtMoney(r.reference.total)} ✔`);
-  } else {
-    out.push(`合計 ${fmtMoney(r.collected)}（台電帳單 ${fmtMoney(r.reference.total)}，差額 ${signedMoney(r.collectedMinusReference)}）`);
-  }
-
-  if (r.mode === 'taipower') {
-    out.push('收費方式：依台電帳單每度平均電價分攤，未加價。');
-  } else if (r.compliance.overcharge) {
-    out.push(`⚠ 每度 ${fmtCents(r.priceCents)} 元高於台電當期每度平均電價 ${avg} 元（每度多收 ${fmtRatio(r.compliance.excessNum, r.compliance.excessDen, 4)} 元）。113年7月15日起簽訂之租約，每度最高可收 ${fmtCents(r.cap.maxLegalCents)} 元。`);
-  } else {
-    out.push(`✔ 每度 ${fmtCents(r.priceCents)} 元 ≤ 台電當期每度平均電價 ${avg} 元`);
-  }
-
+  out.push(reconcileText(r));
+  out.push(r.mode === 'custom' ? complianceText(r) : '收費方式：依台電帳單每度平均電價分攤，未加價。');
   out.push(`費率依據：${RATES.name}（查核日 ${RATES.verifiedOn}）`);
-  out.push('※ 本訊息由分表電費分攤工具試算，僅供參考，實際以台電帳單及租約為準。');
+  out.push(`※ 由分表電費分攤工具試算。${DISCLAIMER}`);
   return out.join('\n');
 }

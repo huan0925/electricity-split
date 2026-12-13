@@ -37,7 +37,7 @@ test('Taipower mode message shows bill, average, public share, per-room formula 
   const lines = msg.split('\n');
   for (const l of expectLines) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${msg}`);
   assert.match(msg, /查核日 2026-12-13/);
-  assert.match(msg, /僅供參考/);
+  assert.match(msg, /僅供試算參考/);
 });
 
 test('custom year-round compliant message', () => {
@@ -58,7 +58,7 @@ test('custom overcharge message carries the warning numbers', () => {
   const lines = msg.split('\n');
   for (const l of [
     '合計 $4,000（台電帳單 $1,815，差額 +$2,185）',
-    '⚠ 每度 5 元高於台電當期每度平均電價 2.2688 元（每度多收 2.7313 元）。113年7月15日起簽訂之租約，每度最高可收 2.26 元。',
+    '⚠ 每度 5 元高於台電當期每度平均電價 2.2688 元（每度多收 2.7313 元），本期合計比帳單多收 $2,185。113年7月15日起簽訂之租約，每度最高可收 2.26 元。',
   ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${msg}`);
 });
 
@@ -91,4 +91,21 @@ test('formatter refuses invalid results', () => {
 test('blank period label does not leave a double space', () => {
   const msg = formatLineMessage(computeSplit(input()), { periodLabel: '   ' });
   assert.equal(msg.split('\n')[0], '⚡ 電費分攤');
+});
+
+test('overcharge where rounding keeps the total at the bill never claims "多收 $0"', () => {
+  // cap 30/30 = 1.00; price 1.01 → each room 10.1 → $10; collected $30 = bill
+  const r = computeSplit(input({
+    totalKwh: 30, billAmount: 30, mode: 'custom', custom: { pricing: 'flat', flat: '1.01' },
+    rooms: [{ name: 'A', prev: 0, curr: 10 }, { name: 'B', prev: 0, curr: 10 }, { name: 'C', prev: 0, curr: 10 }],
+  }));
+  assert.equal(r.compliance.overcharge, true);
+  assert.equal(r.collectedMinusReference, 0);
+  const msg = formatLineMessage(r, {});
+  assert.ok(msg.includes('⚠ 每度 1.01 元高於台電當期每度平均電價 1 元（每度多收 0.01 元）。113年7月15日起簽訂之租約，每度最高可收 1 元。'), msg);
+  assert.doesNotMatch(msg, /多收 \$0/);
+});
+
+test('message disclaimer matches the spec wording', () => {
+  assert.match(formatLineMessage(computeSplit(input()), {}), /本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。/);
 });

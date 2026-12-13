@@ -9,11 +9,11 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const port = Number(process.env.PORT) || 8080;
 
 createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  const file = normalize(join(root, path === '/' ? 'index.html' : path));
-  const allowed = file.startsWith(root) && !file.split(sep).some((p) => p.startsWith('.') || p === 'node_modules');
-  if (!allowed || !types[extname(file)]) { res.writeHead(404).end('Not found'); return; }
   try {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const file = normalize(join(root, path === '/' ? 'index.html' : path));
+    const allowed = file.startsWith(root) && !file.split(sep).some((p) => p.startsWith('.') || p === 'node_modules');
+    if (!allowed || !types[extname(file)]) { res.writeHead(404).end('Not found'); return; }
     res.writeHead(200, { 'content-type': types[extname(file)] }).end(await readFile(file));
   } catch {
     res.writeHead(404).end('Not found');
