@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { computeSplit } from '../src/calc.js';
+import { formatLineMessage } from '../src/message.js';
+
+const input = (over = {}) => ({
+  months: 2,
+  season: 'nonSummer',
+  totalKwh: 800,
+  billAmount: 1815,
+  mode: 'taipower',
+  custom: { pricing: 'flat', flat: '5' },
+  rooms: [
+    { name: 'A', prev: 1000, curr: 1200 },
+    { name: 'B', prev: 500, curr: 750 },
+    { name: 'C', prev: 0, curr: 275 },
+  ],
+  ...over,
+});
+
+test('Taipower mode message shows bill, average, public share, per-room formula and reconciliation', () => {
+  const msg = formatLineMessage(computeSplit(input()), { periodLabel: '115年10–11月' });
+  const expectLines = [
+    '⚡ 115年10–11月 電費分攤',
+    '台電帳單：800 度／$1,815（雙月・非夏月）',
+    '每度平均電價：$1,815 ÷ 800 度 = 2.2688 元',
+    '公共用電：800 − 725 = 75 度，3 間平分，每間 25 度',
+    '【A】$510',
+    '  電表 1,000 → 1,200，自用 200 度',
+    '  (200 + 25) 度 × $1,815 ÷ 800 度 = 510.47 → $510',
+    '【B】$624',
+    '  (250 + 25) 度 × $1,815 ÷ 800 度 = 623.91 → $624（尾差 +1）',
+    '【C】$681',
+    '合計 $1,815 ＝ 台電帳單 $1,815 ✔',
+    '收費方式：依台電帳單每度平均電價分攤，未加價。',
+  ];
+  const lines = msg.split('\n');
+  for (const l of expectLines) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${msg}`);
+  assert.match(msg, /查核日 2026-12-13/);
+  assert.match(msg, /僅供參考/);
+});
+
+test('custom year-round compliant message', () => {
+  const msg = formatLineMessage(computeSplit(input({ mode: 'custom', custom: { pricing: 'flat', flat: '2.2' } })), {});
+  const lines = msg.split('\n');
+  assert.equal(lines[0], '⚡ 電費分攤');
+  for (const l of [
+    '每度收費：2.2 元（房東自訂，全年同價）',
+    '【A】$495',
+    '  (200 + 25) 度 × 2.2 元 = 495 → $495',
+    '合計 $1,760（台電帳單 $1,815，差額 −$55）',
+    '✔ 每度 2.2 元 ≤ 台電當期每度平均電價 2.2688 元',
+  ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${msg}`);
+});
+
+test('custom overcharge message carries the warning numbers', () => {
+  const msg = formatLineMessage(computeSplit(input({ mode: 'custom', custom: { pricing: 'flat', flat: '5' } })), {});
+  const lines = msg.split('\n');
+  for (const l of [
+    '合計 $4,000（台電帳單 $1,815，差額 +$2,185）',
+    '⚠ 每度 5 元高於台電當期每度平均電價 2.2688 元（每度多收 2.7313 元）。113年7月15日起簽訂之租約，每度最高可收 2.26 元。',
+  ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${msg}`);
+});
+
+test('seasonal price label, estimated bill, fractional public share', () => {
+  const r = computeSplit(input({
+    season: 'summer',
+    months: 1,
+    billAmount: null,
+    mode: 'custom',
+    custom: { pricing: 'seasonal', summer: '5.5', nonSummer: '4' },
+    rooms: [
+      { name: 'A', prev: 0, curr: 200 },
+      { name: 'B', prev: 0, curr: 250 },
+      { name: 'C', prev: 0, curr: 280 },
+    ],
+  }));
+  const lines = formatLineMessage(r, {}).split('\n');
+  for (const l of [
+    '台電帳單：800 度／約 $3,067（依累進費率估算，單月・夏月）',
+    '每度收費：5.5 元（房東自訂，夏月價）',
+    '公共用電：800 − 730 = 70 度，3 間平分，每間 23.33 度',
+    '  (200 + 23.33) 度 × 5.5 元 = 1,228.33 → $1,228',
+  ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${lines.join('\n')}`);
+});
+
+test('formatter refuses invalid results', () => {
+  assert.equal(formatLineMessage(computeSplit(input({ totalKwh: 0 })), {}), '');
+});
+
+test('blank period label does not leave a double space', () => {
+  const msg = formatLineMessage(computeSplit(input()), { periodLabel: '   ' });
+  assert.equal(msg.split('\n')[0], '⚡ 電費分攤');
+});
