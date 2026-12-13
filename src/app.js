@@ -6,6 +6,9 @@ import {
   avgPriceText, publicKwhText, publicShareText, roomFormulaText, readingsText, reconcileText, complianceText,
 } from './message.js';
 import { RATES, seasonForMonth } from './rates.js';
+import {
+  roomShareData, shareUrl, roomView, decodeShare, isShareHash, formatRoomMessage, roomTitleText, roomDetailLines,
+} from './share.js';
 
 const form = document.getElementById('form');
 const roomsEl = document.getElementById('rooms');
@@ -174,26 +177,86 @@ function renderResult(raw) {
   resultsEl.append(h('p', {}, reconcileText(r)));
   resultsEl.append(renderTiers(r));
 
+  resultsEl.append(
+    h('h2', {}, '分房 LINE 訊息'),
+    h('p', { class: 'lead' }, '每間只含自己的金額、度數、公共分攤與算式，分別傳給各房客。連結打開只看得到該房帳單，資料都在連結裡，不會存到任何伺服器。'),
+    ...r.rooms.map((_, i) => renderRoomShare(r, i, raw.periodLabel)),
+  );
+
   const text = formatLineMessage(r, { periodLabel: raw.periodLabel });
-  const box = h('textarea', { readonly: true, 'aria-label': 'LINE 訊息內容' });
+  const box = h('textarea', { readonly: true, id: 'lineAll', 'aria-label': '全部房間 LINE 訊息內容' });
   box.value = text;
   const status = h('p', { class: 'copy-status', role: 'status' });
   resultsEl.append(
-    h('h2', {}, 'LINE 訊息'), box,
+    h('h2', {}, '全部房間合併訊息'),
+    h('p', { class: 'lead' }, '所有房間的明細在同一則訊息，適合房客群組或自己留存。'),
+    box,
     h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '📋 一鍵複製'),
     status,
   );
 }
 
-async function copy(text, box, status) {
+const pageBase = () => `${location.origin}${location.pathname}`;
+
+function renderRoomShare(r, i, periodLabel) {
+  const view = roomView(r, i, { periodLabel });
+  const link = shareUrl(pageBase(), roomShareData(r, i, { periodLabel }));
+  const text = formatRoomMessage(view, { link });
+  const box = h('textarea', { readonly: true, class: 'room-msg', 'aria-label': `${view.room.name} 的 LINE 訊息` });
+  box.value = text;
+  const linkBox = h('input', { readonly: true, class: 'room-link', 'aria-label': `${view.room.name} 的帳單連結` });
+  linkBox.value = link;
+  const status = h('p', { class: 'copy-status', role: 'status' });
+  return h('details', { class: 'room-share' },
+    h('summary', {}, `${view.room.name}：${fmtMoney(view.room.amount)}`),
+    box,
+    h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '📋 複製訊息'),
+      h('button', { type: 'button', class: 'secondary', onclick: () => copy(link, linkBox, status, '已複製連結。') }, '🔗 複製連結'),
+    ),
+    linkBox,
+    status,
+  );
+}
+
+/** Tenant view: a shared link (#v=1&…) shows that one room's bill instead of the calculator. */
+function renderTenant() {
+  const tenantEl = document.getElementById('tenant');
+  const shared = isShareHash(location.hash);
+  tenantEl.hidden = !shared;
+  form.hidden = shared;
+  document.querySelector('header .lead').hidden = shared;
+  if (!shared) { update(); return; }
+  resultsEl.hidden = true;
+  const v = decodeShare(location.hash);
+  const back = h('p', {}, h('a', { href: pageBase() }, '我是房東，自己算電費 →'));
+  if (!v.ok) {
+    tenantEl.replaceChildren(h('h2', {}, '連結無法讀取'),
+      h('p', { class: 'errors' }, '這個帳單連結不完整或內容被改過，請向房東重新索取。'), back);
+    return;
+  }
+  const text = formatRoomMessage(v, { link: location.href });
+  const status = h('p', { class: 'copy-status', role: 'status' });
+  tenantEl.replaceChildren(
+    h('h2', {}, roomTitleText(v)),
+    h('p', { class: 'amount' }, '應繳 ', h('strong', {}, fmtMoney(v.room.amount))),
+    h('ul', { class: 'room-lines' }, roomDetailLines(v).map((line) => h('li', {}, line))),
+    h('button', { type: 'button', class: 'secondary', onclick: () => copy(text, null, status) }, '📋 複製這份明細'),
+    status,
+    h('p', { class: 'lead' }, '這份帳單內容由房東產生，只存在這個連結裡，不會上傳。'),
+    back,
+  );
+}
+
+async function copy(text, box, status, done = '已複製，貼到 LINE 即可。') {
   try {
     await navigator.clipboard.writeText(text);
-    status.textContent = '已複製，貼到 LINE 即可。';
+    status.textContent = done;
   } catch {
-    box.focus();
-    box.select();
-    const ok = document.execCommand && document.execCommand('copy');
-    status.textContent = ok ? '已複製，貼到 LINE 即可。' : '無法自動複製，文字已選取，請長按複製。';
+    box?.focus();
+    box?.select();
+    const ok = box && document.execCommand && document.execCommand('copy');
+    status.textContent = ok ? done : (box ? '無法自動複製，文字已選取，請長按複製。' : '無法自動複製，請長按選取文字。');
   }
 }
 
@@ -215,3 +278,5 @@ form.addEventListener('input', (e) => {
 form.addEventListener('change', update);
 form.addEventListener('submit', (e) => e.preventDefault());
 for (let i = 0; i < 3; i++) addRoom();
+window.addEventListener('hashchange', renderTenant);
+renderTenant();

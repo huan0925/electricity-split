@@ -17,6 +17,11 @@ then enter the room readings and read the result.
   rates (summer / non-summer, monthly / bimonthly). Type over it when the real bill differs.
 - **Public electricity**: public kWh fills in as total − rooms, or enter it from a public meter (then the
   total is rooms + public). It is split equally among the rooms and included in every room's amount.
+- **Per-room sharing**: each room gets its own LINE message (only that room's amount, kWh, public share
+  and calculation) and its own link. The link carries that room's bill in the URL fragment (`#v=1&…`), so
+  the tenant opens it and sees only their bill; nothing is stored on a server, and the fragment is not
+  sent to the host. The page recomputes the amount from the link and rejects hand-edited links. The
+  combined message with every room is still there.
 - Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
   the rates were verified.
 

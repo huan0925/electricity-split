@@ -44,3 +44,13 @@ h3 { font-size: .95rem; margin: 12px 0 4px; }
 input.auto { background: #f2fbf5; color: var(--ok); }
 .auto-tag { display: inline-block; font-size: .7rem; padding: 0 6px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); vertical-align: middle; }
 .public { margin-top: 12px; }
+.room-share { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.room-share summary { font-weight: 600; cursor: pointer; }
+.room-share textarea { min-height: 180px; margin-top: 6px; }
+.room-share .row { margin-top: 6px; }
+.room-share .row button { flex: 1; margin-top: 0; }
+.room-link { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.amount { font-size: 1.1rem; margin: 4px 0 8px; }
+.amount strong { font-size: 1.8rem; color: var(--accent-dark); }
+.room-lines { padding-left: 1.1em; font-size: .9rem; }
+.room-lines li { margin: 2px 0; }

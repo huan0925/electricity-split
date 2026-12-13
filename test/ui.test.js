@@ -9,7 +9,8 @@ const dom = new JSDOM(html, { url: 'https://example.test/' });
 const { window } = dom;
 const copied = [];
 Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async (t) => { copied.push(t); } } });
-for (const k of ['document', 'FormData', 'Node']) globalThis[k] = window[k];
+for (const k of ['document', 'FormData', 'Node', 'location']) globalThis[k] = window[k];
+globalThis.window = window;
 Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });
 
 await import('../src/app.js');
@@ -83,7 +84,7 @@ test('Taipower mode end to end: reconciles to the bill and builds the LINE messa
   assert.match(results(), /與帳單相符/);
   assert.match(results(), /電表 1,000 → 1,200，自用 200 度/); // readings shown on the page, not only in LINE
   assert.match(results(), /\(250 \+ 25\) 度 × \$1,815 ÷ 800 度 = 623\.91 → \$624（尾差 \+1）/);
-  const msg = $('#results textarea').value;
+  const msg = $('#lineAll').value;
   assert.match(msg, /【A】\$510/);
   assert.match(msg, /【B】\$624/);
   assert.match(msg, /【C】\$681/);
@@ -94,6 +95,28 @@ test('Taipower mode end to end: reconciles to the bill and builds the LINE messa
   assert.match(results(), /已複製/);
 });
 
+test('each room gets its own LINE message and link, and the combined message stays', async () => {
+  const cards = [...doc.querySelectorAll('#results .room-share')];
+  assert.equal(cards.length, 3);
+  assert.deepEqual(cards.map((c) => c.querySelector('summary').textContent), ['A：$510', 'B：$624', 'C：$681']);
+  const b = cards[1];
+  const msg = b.querySelector('textarea').value;
+  assert.match(msg, /^⚡ 115年10–11月 電費：B\n應繳：\$624/);
+  assert.doesNotMatch(msg, /\$510|\$681/);
+  const link = b.querySelector('.room-link').value;
+  assert.ok(link.startsWith('https://example.test/#v=1&'));
+  assert.ok(msg.includes(`明細：${link}`));
+  assert.ok($('#lineAll').value.includes('【A】$510'));
+
+  [...b.querySelectorAll('button')].find((x) => x.textContent.includes('複製訊息')).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(copied.at(-1), msg);
+  [...b.querySelectorAll('button')].find((x) => x.textContent.includes('複製連結')).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(copied.at(-1), link);
+  assert.match(b.textContent, /已複製連結/);
+});
+
 test('bill amount auto-fills from total kWh, follows season and months, and can be overridden', () => {
   const bill = $('[name="billAmount"]');
   type(bill, '');
@@ -101,7 +124,7 @@ test('bill amount auto-fills from total kWh, follows season and months, and can 
   assert.ok(bill.classList.contains('auto'));
   assert.equal($('[data-tag-for="billAmount"]').hidden, false);
   assert.match(results(), /帳單金額（累進費率估算）/);
-  assert.match($('#results textarea').value, /約 \$1,815（依累進費率估算/);
+  assert.match($('#lineAll').value, /約 \$1,815（依累進費率估算/);
 
   const season = $('[name="season"]');
   season.value = 'summer';
@@ -133,7 +156,7 @@ test('public kWh auto-fills from total − rooms, is split equally and appears i
   assert.equal(pub.value, '75');
   assert.ok(pub.classList.contains('auto'));
   assert.match(results(), /800 − 725 = 75 度，3 間平分，每間 25 度/);
-  assert.match($('#results textarea').value, /公共用電：800 − 725 = 75 度，3 間平分，每間 25 度/);
+  assert.match($('#lineAll').value, /公共用電：800 − 725 = 75 度，3 間平分，每間 25 度/);
 });
 
 test('entering public kWh without a total derives the total and the bill, and still reconciles', () => {
@@ -147,7 +170,7 @@ test('entering public kWh without a total derives the total and the bill, and st
   assert.ok(total.classList.contains('auto'));
   assert.equal(bill.value, '1815');
   assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815 ✔/);
-  const msg = $('#results textarea').value;
+  const msg = $('#lineAll').value;
   assert.match(msg, /公共用電：75 度（公共電表；總度數 = 各房 725 \+ 公共 75 = 800 度），3 間平分，每間 25 度/);
   assert.match(msg, /【A】\$510/);
   assert.match(msg, /【B】\$624/);
@@ -183,7 +206,7 @@ test('switching method keeps entered data; a leftover custom price never affects
   assert.equal($('.banner.warn'), null);
   assert.equal($('.banner.ok'), null);
   assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815 ✔/);
-  assert.match($('#results textarea').value, /【A】\$510/);
+  assert.match($('#lineAll').value, /【A】\$510/);
   choose('mode', 'custom');
   assert.equal($('[name="flat"]').value, '2.26');
   assert.match($('.banner.ok').textContent, /每度 2\.26 元/);
@@ -195,14 +218,14 @@ test('seasonal pricing toggles inputs and uses the season price', () => {
   assert.equal($('#flatPrice').hidden, true);
   type($('[name="summer"]'), '5.5');
   type($('[name="nonSummer"]'), '2');
-  assert.match($('#results textarea').value, /每度收費：2 元（房東自訂，非夏月價）/);
+  assert.match($('#lineAll').value, /每度收費：2 元（房東自訂，非夏月價）/);
 });
 
 test('invalid readings show an error, not a result', () => {
   const room = doc.querySelectorAll('#rooms .room')[0];
   type(room.querySelector('[data-f="curr"]'), '900');
   assert.match(results(), /A：本期讀數不可小於上期讀數/);
-  assert.equal($('#results textarea'), null);
+  assert.equal($('#lineAll'), null);
 });
 
 test('add / remove rooms, capped at 10', () => {

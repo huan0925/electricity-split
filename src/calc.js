@@ -210,6 +210,7 @@ export function computeSplit(input) {
     cap,
     priceCents,
     customPricing: mode === 'custom' ? (input.custom.pricing === 'seasonal' ? 'seasonal' : 'flat') : null,
+    roomCount: n,
     rooms,
     collected,
     collectedMinusReference: collected - reference.total,
