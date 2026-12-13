@@ -25,7 +25,7 @@ then enter the room readings and read the result.
 - Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
   the rates were verified.
 
-Docs: [grill decisions](docs/GRILL.md) · [spec](docs/SPEC.md) · [tickets](docs/TICKETS.md)
+Docs: [grill decisions](docs/GRILL.md) · [spec](docs/SPEC.md) · [tickets](docs/TICKETS.md) · [roadmap](docs/ROADMAP.md)
 
 ## Run
 

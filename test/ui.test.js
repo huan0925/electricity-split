@@ -181,6 +181,56 @@ test('result visuals: step 4 current, big total, usage bar, room cards with shar
   assert.equal(chart.querySelector('.price-line'), null); // no landlord price in Taipower mode
 });
 
+// Arlo: input is a house cross-section — rooms lit by usage, tap a room to enter readings, public = corridor.
+const cells = () => [...doc.querySelectorAll('#floors .house-room')];
+const lit = (el) => Number(el.style.getPropertyValue('--lit'));
+
+test('house: one lit room per row, two per floor, brightness and width follow kWh, corridor shows public kWh', () => {
+  assert.equal(cells().length, 3);
+  assert.deepEqual([...doc.querySelectorAll('#floors .floor')].map((f) => f.children.length), [2, 1]);
+  assert.deepEqual(cells().map((c) => c.querySelector('.hr-name').textContent), ['A', 'B', 'C']);
+  assert.deepEqual(cells().map((c) => c.querySelector('.hr-kwh').textContent), ['200 度', '250 度', '275 度']);
+  const [a, b, c] = cells();
+  assert.ok(lit(a) < lit(b) && lit(b) < lit(c));
+  assert.equal(lit(c), 1); // biggest user is fully lit
+  assert.ok(Number(a.style.flexGrow) < Number(c.style.flexGrow));
+  assert.equal($('#corridorKwh').textContent, '75 度');
+  assert.ok(lit($('#corridor')) > 0 && lit($('#corridor')) < lit(a));
+});
+
+test('house: tapping a room opens only its readings; the corridor opens the public kWh; next walks through', () => {
+  const visibleRows = () => [...doc.querySelectorAll('#rooms .room')].filter((r) => !r.hidden);
+  cells()[1].click();
+  assert.equal(visibleRows().length, 1);
+  assert.equal(visibleRows()[0].querySelector('[data-f="name"]').value, 'B');
+  assert.equal(cells()[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(cells()[0].getAttribute('aria-pressed'), 'false');
+  assert.equal($('#editorTitle').textContent, '抄表：B');
+  assert.equal($('#publicEditor').hidden, true);
+  assert.equal($('#nextSpot').textContent, '下一間：C →');
+  $('#nextSpot').click();
+  assert.equal($('#editorTitle').textContent, '抄表：C');
+  assert.equal($('#nextSpot').textContent, '下一個：公共走廊 →');
+  $('#nextSpot').click();
+  assert.equal(visibleRows().length, 0);
+  assert.equal($('#publicEditor').hidden, false);
+  assert.equal($('#corridor').getAttribute('aria-pressed'), 'true');
+  assert.equal(doc.activeElement, $('[name="publicKwh"]'));
+  assert.equal($('#nextSpot').hidden, true);
+  cells()[0].click();
+  assert.equal($('#publicEditor').hidden, true);
+});
+
+test('result is a receipt with a compliance stamp in Taipower mode', () => {
+  const receipt = $('#results .receipt');
+  assert.ok(receipt);
+  assert.ok(receipt.querySelector('.hero-amount'));
+  assert.equal(receipt.querySelectorAll('.room-card').length, 3);
+  const st = receipt.querySelector('.stamp');
+  assert.ok(st.classList.contains('legal'));
+  assert.match(st.textContent, /合法收費.*依台電均價・未加價/);
+});
+
 test('LINE buttons open LINE share with exactly the copied message', () => {
   const card = doc.querySelectorAll('#results .room-share')[1];
   const a = card.querySelector('a.line-btn');
@@ -274,6 +324,9 @@ test('custom year-round overcharge shows the warning numbers', () => {
   assert.ok(warn, 'warning banner shown');
   assert.match(warn.textContent, /每度 5 元高於台電當期每度平均電價 2\.2688 元（每度多收 2\.7313 元），本期合計比帳單多收 \$2,185/);
   assert.match(warn.textContent, /每度最高可收 2\.26 元/);
+  const st = $('#results .receipt .stamp');
+  assert.ok(st.classList.contains('over'));
+  assert.match(st.textContent, /超過上限.*每度多收 2\.7313 元/);
 });
 
 test('overcharge note offers a one-tap fix to the legal max, and the chart shows the price line', () => {
@@ -308,6 +361,9 @@ test('custom price at the legal max shows compliance instead', () => {
   assert.equal($('[name="chargeAmount"]').value, '1808'); // 800 × 2.26
   assert.equal($('.banner.warn'), null);
   assert.match($('.banner.ok').textContent, /符合上限：每度 2\.26 元 ≤ 台電當期每度平均電價 2\.2688 元/);
+  const st = $('#results .receipt .stamp');
+  assert.ok(st.classList.contains('legal'));
+  assert.match(st.textContent, /合法收費.*每度 2\.26 ≤ 2\.2688 元/);
 });
 
 test('switching method keeps entered data; a leftover custom price never affects Taipower amounts', () => {

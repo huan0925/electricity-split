@@ -49,13 +49,32 @@ function s(tag, attrs = {}, ...children) {
 
 const pct = (part, whole) => `${whole > 0 ? (100 * part) / whole : 0}%`;
 
+/** What step 3's editor shows: a room index, or 'public' for the corridor. */
+let selected = 0;
+const PUBLIC = 'public';
+
+function select(spot) {
+  selected = spot;
+  update();
+  const target = spot === PUBLIC
+    ? field('publicKwh')
+    : [...roomsEl.children[spot].querySelectorAll('[data-f="prev"], [data-f="curr"]')].find((el) => !el.value) ?? roomsEl.children[spot].querySelector('[data-f="prev"]');
+  target.focus({ preventScroll: true });
+}
+
 function addRoom() {
   if (roomsEl.children.length >= MAX_ROOMS) return;
   const row = h('div', { class: 'room' },
     h('label', {}, '房間名稱', h('input', { 'data-f': 'name', placeholder: defaultRoomName(roomsEl.children.length) })),
     h('label', {}, '上期讀數', h('input', { 'data-f': 'prev', inputmode: 'numeric', placeholder: '例：1000' })),
     h('label', {}, '本期讀數', h('input', { 'data-f': 'curr', inputmode: 'numeric', placeholder: '例：1200' })),
-    h('button', { type: 'button', class: 'remove', 'aria-label': '刪除此房間', onclick: () => { if (roomsEl.children.length > 1) { row.remove(); update(); } } }, icon('close')),
+    h('button', { type: 'button', class: 'remove', 'aria-label': '刪除此房間', onclick: () => {
+      if (roomsEl.children.length <= 1) return;
+      const i = [...roomsEl.children].indexOf(row);
+      row.remove();
+      if (selected !== PUBLIC && selected > i) selected -= 1;
+      update();
+    } }, icon('close')),
     h('p', { class: 'kwh' }),
   );
   roomsEl.append(row);
@@ -123,15 +142,76 @@ function syncVisibility(raw) {
   document.getElementById('flatPrice').hidden = raw.pricing === 'seasonal';
   document.getElementById('seasonalPrice').hidden = raw.pricing !== 'seasonal';
   document.getElementById('addRoom').disabled = roomsEl.children.length >= MAX_ROOMS;
-  [...roomsEl.children].forEach((row, i) => {
-    const prev = toInt(row.querySelector('[data-f="prev"]').value);
-    const curr = toInt(row.querySelector('[data-f="curr"]').value);
+  const rows = [...roomsEl.children];
+  if (selected !== PUBLIC) selected = Math.min(selected, rows.length - 1);
+  rows.forEach((row, i) => {
+    const kwh = rowKwh(row);
     row.style.setProperty('--room-color', roomColor(i));
     row.querySelector('[data-f="name"]').placeholder = defaultRoomName(i);
-    row.querySelector('.remove').disabled = roomsEl.children.length <= 1;
-    row.querySelector('.kwh').textContent = Number.isInteger(prev) && Number.isInteger(curr) && curr >= prev
-      ? `本期用電 ${fmtInt(curr - prev)} 度` : '';
+    row.querySelector('.remove').disabled = rows.length <= 1;
+    row.querySelector('.kwh').textContent = kwh === null ? '' : `本期用電 ${fmtInt(kwh)} 度`;
+    row.hidden = selected !== i;
   });
+  syncHouse(rows);
+}
+
+/** A row's own kWh, or null until both readings are valid. */
+function rowKwh(row) {
+  const prev = toInt(row.querySelector('[data-f="prev"]').value);
+  const curr = toInt(row.querySelector('[data-f="curr"]').value);
+  return Number.isInteger(prev) && Number.isInteger(curr) && curr >= prev ? curr - prev : null;
+}
+
+const roomLabel = (row, i) => row.querySelector('[data-f="name"]').value.trim() || defaultRoomName(i);
+const ROOMS_PER_FLOOR = 2;
+
+/**
+ * Step 3's house cross-section: one lit window per room, brightness and width by kWh (relative to the
+ * biggest user, corridor included), and the public corridor/stairwell beside them. Tapping a room or the
+ * corridor opens its readings in the editor below.
+ */
+function syncHouse(rows) {
+  const kwhs = rows.map(rowKwh);
+  const pub = toInt(field('publicKwh').value);
+  const max = Math.max(1, ...kwhs.filter((k) => k !== null), Number.isInteger(pub) ? pub : 0);
+  const lit = (k) => (k === null ? 0 : 0.18 + (0.82 * k) / max);
+  const cells = rows.map((row, i) => {
+    const k = kwhs[i];
+    const name = roomLabel(row, i);
+    const level = lit(k);
+    return h('button', {
+      type: 'button',
+      class: `house-room${level > 0.55 ? ' bright' : ''}`,
+      'aria-pressed': String(selected === i),
+      'aria-label': `${name}，${k === null ? '尚未抄表' : `${fmtInt(k)} 度`}`,
+      'data-kwh': k ?? '',
+      style: `--lit:${level.toFixed(3)};--room-color:${roomColor(i)};flex-grow:${(1 + (k ?? 0) / max).toFixed(3)}`,
+      onclick: () => select(i),
+    },
+    s('svg', { class: 'lamp', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' },
+      s('path', { d: 'M12 2v4' }), s('path', { d: 'M6 13a6 6 0 0 1 12 0Z' }), s('path', { d: 'M10 16a2 2 0 0 0 4 0' })),
+    h('span', { class: 'hr-name' }, name),
+    h('span', { class: 'hr-kwh' }, k === null ? '點我抄表' : `${fmtInt(k)} 度`));
+  });
+  const floors = [];
+  for (let i = 0; i < cells.length; i += ROOMS_PER_FLOOR) floors.push(h('div', { class: 'floor' }, cells.slice(i, i + ROOMS_PER_FLOOR)));
+  document.getElementById('floors').replaceChildren(...floors);
+
+  const corridor = document.getElementById('corridor');
+  const pubLevel = lit(Number.isInteger(pub) ? pub : null);
+  corridor.style.setProperty('--lit', pubLevel.toFixed(3));
+  corridor.classList.toggle('bright', pubLevel > 0.55);
+  corridor.setAttribute('aria-pressed', String(selected === PUBLIC));
+  corridor.setAttribute('aria-label', `公共走廊，${Number.isInteger(pub) ? `${fmtInt(pub)} 度` : '尚未有度數'}`);
+  document.getElementById('corridorKwh').textContent = Number.isInteger(pub) ? `${fmtInt(pub)} 度` : '—';
+
+  document.getElementById('publicEditor').hidden = selected !== PUBLIC;
+  document.getElementById('editorTitle').textContent = selected === PUBLIC ? '抄表：公共走廊' : `抄表：${roomLabel(rows[selected], selected)}`;
+  const next = document.getElementById('nextSpot');
+  const nextSpot = selected === PUBLIC ? null : selected + 1 < rows.length ? selected + 1 : PUBLIC;
+  next.hidden = nextSpot === null;
+  next.textContent = nextSpot === PUBLIC ? '下一個：公共走廊 →' : nextSpot === null ? '' : `下一間：${roomLabel(rows[nextSpot], nextSpot)} →`;
+  next.dataset.spot = nextSpot ?? '';
 }
 
 /** Writes derived total kWh / public kWh / bill amount into every field the user has not typed in. */
@@ -212,7 +292,7 @@ function tierChart(r) {
 function renderTiers(r) {
   const p = r.progressive;
   const diff = r.billDiff === null ? '' : r.billDiff === 0 ? '（與帳單相符）' : `（帳單 ${r.billDiff > 0 ? '多' : '少'} ${fmtMoney(Math.abs(r.billDiff))}）`;
-  return h('div', { class: 'tiers' },
+  return h('div', { class: 'panel tiers' },
     h('h3', { class: 'section-title' }, '台電帳單怎麼算出來的'),
     h('p', { class: 'hint' }, '電費是「累進」的：用得越多，後面每一度越貴。每一階的面積就是那一段的電費。'),
     tierChart(r),
@@ -269,10 +349,40 @@ function usageBar(r) {
   ];
 }
 
+/**
+ * The receipt's ink stamp. Taipower mode charges the bill's own average price, so it is legal by
+ * construction; custom mode is legal when price ≤ that average.
+ */
+function stamp(v) {
+  const over = v.mode === 'custom' && v.compliance.overcharge;
+  const sub = v.mode !== 'custom'
+    ? '依台電均價・未加價'
+    : over
+      ? `每度多收 ${fmtRatio(v.compliance.excessNum, v.compliance.excessDen, 4)} 元`
+      : `每度 ${fmtCents(v.priceCents)} ≤ ${avgPriceText(v)} 元`;
+  const title = over ? '超過上限' : '合法收費';
+  return h('div', { class: `stamp ${over ? 'over' : 'legal'}`, role: 'img', 'aria-label': `${title}：${sub}` },
+    h('span', { class: 'stamp-title' }, title), h('span', { class: 'stamp-sub' }, sub));
+}
+
+/** "2026/12/14" — printed on the receipt like a till date. */
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const receiptHead = (title, sub) => h('header', { class: 'receipt-head' },
+  s('svg', { class: 'receipt-logo', viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false' },
+    s('path', { d: 'M6 22 24 7l18 15v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3Z' }),
+    s('path', { class: 'bolt', d: 'M26.5 15 17 28h6.5l-2 10 9.5-13.5h-6.5Z' })),
+  h('p', { class: 'receipt-title' }, title),
+  h('p', { class: 'receipt-sub' }, sub));
+
 function roomCard(r, room, i, maxEff) {
   return h('article', { class: 'room-card', style: `--room-color:${roomColor(i)}` },
     h('div', { class: 'top' },
-      h('span', { class: 'name' }, room.name),
+      h('span', { class: 'name' }, h('span', { class: 'swatch', 'aria-hidden': 'true' }), room.name),
+      h('span', { class: 'leader', 'aria-hidden': 'true' }),
       h('span', { class: 'money' }, fmtMoney(room.amount))),
     h('div', { class: 'meter', 'aria-hidden': 'true' },
       h('span', { class: 'own', style: `width:${pct(room.kwh, maxEff)}` }),
@@ -302,23 +412,11 @@ function renderResult(raw) {
   }
 
   const custom = r.mode === 'custom';
-  if (custom) resultsEl.append(renderCompliance(r));
-
   const maxEff = Math.max(...r.rooms.map((x) => x.effectiveKwh));
-  resultsEl.append(
-    h('div', { class: 'hero' },
-      h('p', { class: 'hero-label' }, custom ? `本期 ${r.roomCount} 間應收合計` : `本期 ${r.roomCount} 間電費合計`),
-      h('p', { class: 'hero-amount' }, fmtMoney(r.collected)),
-      h('p', { class: 'reconcile' }, reconcileText(r))),
-    h('h3', { class: 'section-title' }, '誰用了多少電'),
-    ...usageBar(r),
-    h('h3', { class: 'section-title' }, '各房應繳'),
-    h('div', { class: 'room-cards' }, r.rooms.map((room, i) => roomCard(r, room, i, maxEff))),
-  );
-
   const referenceLabel = r.reference.source === 'bill' ? '台電帳單金額' : custom ? '台電帳單金額（累進費率估算）' : '帳單金額（累進費率估算）';
-  resultsEl.append(
-    h('h3', { class: 'section-title' }, '帳單小抄'),
+  const period = raw.periodLabel.trim();
+  resultsEl.append(h('div', { class: 'receipt-wrap' }, h('article', { class: 'receipt', 'aria-label': '電費分攤收據' },
+    receiptHead('電費分攤明細', `${period ? `${period}・` : ''}開立 ${today()}`),
     h('dl', { class: 'summary' },
       h('dt', {}, '台電帳單'), h('dd', {}, `${fmtInt(r.totalKwh)} 度`),
       custom && [h('dt', {}, '本期應收總額'), h('dd', {}, chargeText(r))],
@@ -326,25 +424,33 @@ function renderResult(raw) {
       h('dt', {}, '當期每度平均電價'), h('dd', {}, `${avgPriceText(r)} 元`),
       h('dt', {}, '合法每度上限（取到分）'), h('dd', {}, `${fmtCents(r.cap.maxLegalCents)} 元`),
       h('dt', {}, '公共用電'), h('dd', {}, `${publicKwhText(r)}，${r.rooms.length} 間平分，每間 ${publicShareText(r)} 度`),
-    ));
-  if (r.reference.source === 'estimated') {
-    resultsEl.append(h('p', { class: 'hint' }, custom
-      ? '台電帳單金額是依累進費率自動帶入的估算值，合法上限以實際帳單為準；請在上方改成帳單金額。'
-      : '帳單金額是依台電累進費率自動帶入的估算值；與實際帳單不同時，請在上方改成帳單金額。'));
-  }
+    ),
+    r.reference.source === 'estimated' && h('p', { class: 'receipt-note' }, custom
+      ? '* 台電帳單金額是依累進費率自動帶入的估算值，合法上限以實際帳單為準；請在上方改成帳單金額。'
+      : '* 帳單金額是依台電累進費率自動帶入的估算值；與實際帳單不同時，請在上方改成帳單金額。'),
+    h('p', { class: 'receipt-rule' }, '誰用了多少電'),
+    ...usageBar(r),
+    h('p', { class: 'receipt-rule' }, '各房應繳'),
+    h('div', { class: 'room-cards' }, r.rooms.map((room, i) => roomCard(r, room, i, maxEff))),
+    h('div', { class: 'hero' },
+      h('p', { class: 'hero-label' }, custom ? `本期 ${r.roomCount} 間應收合計` : `本期 ${r.roomCount} 間電費合計`),
+      h('p', { class: 'hero-amount' }, fmtMoney(r.collected)),
+      h('p', { class: 'reconcile' }, reconcileText(r)),
+      stamp(r)),
+    h('p', { class: 'receipt-foot' }, `費率依據：${RATES.name}（查核日 ${RATES.verifiedOn}）`),
+  )));
+  if (custom) resultsEl.append(renderCompliance(r));
   resultsEl.append(renderTiers(r));
-
-  resultsEl.append(
-    h('h3', { class: 'section-title' }, '傳給每位房客'),
-    h('p', { class: 'hint' }, '每間只看得到自己的金額、度數和算式。按「用 LINE 傳」選房客就能送出；連結打開是一張清楚的帳單，資料都在連結裡，不會存到任何伺服器。'),
-    ...r.rooms.map((_, i) => renderRoomShare(r, i, raw.periodLabel)),
-  );
 
   const text = formatLineMessage(r, { periodLabel: raw.periodLabel });
   const box = h('textarea', { readonly: true, id: 'lineAll', 'aria-label': '全部房間 LINE 訊息內容' });
   box.value = text;
   const status = h('p', { class: 'copy-status', role: 'status' });
-  resultsEl.append(h('div', { class: 'combined' },
+  resultsEl.append(h('div', { class: 'panel share-panel' },
+    h('h3', { class: 'section-title' }, '傳給每位房客'),
+    h('p', { class: 'hint' }, '每間只看得到自己的金額、度數和算式。按「用 LINE 傳」選房客就能送出；連結打開是一張清楚的收據，資料都在連結裡，不會存到任何伺服器。'),
+    ...r.rooms.map((_, i) => renderRoomShare(r, i, raw.periodLabel)),
+    h('div', { class: 'combined' },
     h('h3', { class: 'section-title' }, '全部房間合併成一則'),
     h('p', { class: 'hint' }, '所有房間的明細在同一則訊息，適合房客群組或自己留存。'),
     h('div', { class: 'btn-row' },
@@ -352,7 +458,7 @@ function renderResult(raw) {
       h('a', { class: 'btn line-btn', href: lineShareUrl(text), target: '_blank', rel: 'noopener' }, '用 LINE 傳')),
     status,
     h('details', {}, h('summary', {}, '預覽合併訊息'), box),
-  ));
+  )));
   return r;
 }
 
@@ -403,15 +509,18 @@ function renderTenant() {
   const text = formatRoomMessage(v, { link: location.href });
   const status = h('p', { class: 'copy-status', role: 'status' });
   tenantEl.replaceChildren(
-    h('p', { class: 'greet' }, '房東傳來的電費明細'),
-    h('h2', {}, roomTitleText(v)),
-    h('p', { class: 'amount' }, '應繳 ', h('strong', {}, fmtMoney(v.room.amount))),
-    h('div', { class: 'split-viz', style: `--room-color:${roomColor(0)}` },
-      h('div', { class: 'meter', 'aria-hidden': 'true' },
-        h('span', { class: 'own', style: `width:${pct(v.room.kwh, eff)}` }),
-        h('span', { class: 'public-fill', style: `width:${pct(share, eff)}` })),
-      h('p', { class: 'meter-key' }, `你的用電 ${fmtInt(v.room.kwh)} 度 ＋ 公共分攤 ${publicShareText(v)} 度`)),
-    h('ul', { class: 'room-lines' }, roomDetailLines(v).map((line) => h('li', {}, line))),
+    h('div', { class: 'receipt-wrap' }, h('article', { class: 'receipt', 'aria-label': '電費收據' },
+      receiptHead('房東傳來的電費明細', v.periodLabel || '本期電費'),
+      h('h2', { class: 'receipt-room' }, roomTitleText(v)),
+      h('p', { class: 'amount' }, h('span', {}, '應繳 '), h('strong', {}, fmtMoney(v.room.amount))),
+      h('div', { class: 'split-viz', style: `--room-color:${roomColor(0)}` },
+        h('div', { class: 'meter', 'aria-hidden': 'true' },
+          h('span', { class: 'own', style: `width:${pct(v.room.kwh, eff)}` }),
+          h('span', { class: 'public-fill', style: `width:${pct(share, eff)}` })),
+        h('p', { class: 'meter-key' }, `你的用電 ${fmtInt(v.room.kwh)} 度 ＋ 公共分攤 ${publicShareText(v)} 度`)),
+      h('ul', { class: 'room-lines' }, roomDetailLines(v).map((line) => h('li', {}, line))),
+      h('div', { class: 'tenant-stamp' }, stamp(v)),
+    )),
     h('button', { type: 'button', class: 'secondary wide', onclick: () => copy(text, null, status) }, '複製這份明細'),
     status,
     h('p', { class: 'verified' }, icon('check', 'inline-icon'), '金額和算式已自動核對，連結內容若被改過，這頁只會顯示「連結無法讀取」。這份帳單只存在連結裡，不會上傳。'),
@@ -443,7 +552,16 @@ function update() {
 form.elements.namedItem('season').value = seasonForMonth(new Date().getMonth() + 1);
 document.getElementById('rateSource').textContent =
   `費率依據：${RATES.name}，查核日 ${RATES.verifiedOn}。${RATES.note}`;
-document.getElementById('addRoom').addEventListener('click', addRoom);
+document.getElementById('addRoom').addEventListener('click', () => {
+  if (roomsEl.children.length >= MAX_ROOMS) return;
+  addRoom();
+  select(roomsEl.children.length - 1);
+});
+document.getElementById('corridor').addEventListener('click', () => select(PUBLIC));
+document.getElementById('nextSpot').addEventListener('click', (e) => {
+  const spot = e.currentTarget.dataset.spot;
+  if (spot) select(spot === PUBLIC ? PUBLIC : Number(spot));
+});
 form.addEventListener('input', (e) => {
   if (e.target.hasAttribute?.('data-auto')) e.target.dataset.manual = e.target.value.trim() ? '1' : '';
   update();

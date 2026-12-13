@@ -38,6 +38,9 @@ test('shared link shows only that room, with no calculator and no other rooms', 
   assert.match(text, /你的用電 250 度 ＋ 公共分攤 25 度/);
   assert.match($('.verified').textContent, /已自動核對/);
   assert.equal($('#progress').hidden, true);
+  assert.ok($('#tenant .receipt'), 'tenant bill is a receipt');
+  assert.ok($('#tenant .stamp.legal'), 'Taipower-mode bill carries the compliance stamp');
+  assert.match($('#tenant .stamp').textContent, /合法收費/);
   [...doc.querySelectorAll('#tenant button')].find((b) => b.textContent.includes('複製')).click();
   await new Promise((res) => setTimeout(res, 0));
   assert.match(copied.at(-1), /應繳：\$624/);
@@ -48,6 +51,19 @@ test('a tampered link shows an error, never a bill', () => {
   window.dispatchEvent(new window.HashChangeEvent('hashchange'));
   assert.match($('#tenant').textContent, /連結無法讀取/);
   assert.doesNotMatch($('#tenant').textContent, /應繳/);
+});
+
+test('an over-cap custom-price link shows the over-cap stamp', () => {
+  const over = computeSplit({
+    months: 2, season: 'nonSummer', totalKwh: 800, billAmount: 1815, publicKwh: null, mode: 'custom',
+    custom: { pricing: 'flat', flat: '5', summer: '', nonSummer: '' },
+    rooms: [{ name: 'A', prev: 1000, curr: 1200 }, { name: 'B', prev: 500, curr: 750 }, { name: 'C', prev: 0, curr: 275 }],
+  });
+  assert.ok(over.ok);
+  window.location.hash = new URL(shareUrl('https://example.test/es/', roomShareData(over, 0))).hash;
+  window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+  assert.ok($('#tenant .stamp.over'));
+  assert.match($('#tenant .stamp').textContent, /超過上限.*每度多收 2\.7313 元/);
 });
 
 test('clearing the fragment returns to the calculator', () => {
