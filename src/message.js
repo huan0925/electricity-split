@@ -53,20 +53,20 @@ const referenceName = (r) => (r.reference.source === 'bill' ? '台電帳單' : '
 export function reconcileText(r) {
   if (r.mode === 'custom') {
     const vs = `${referenceName(r)} ${fmtMoney(r.reference.total)}，差額 ${signedMoney(r.collectedMinusReference)}`;
-    return `合計 ${fmtMoney(r.collected)} ＝ ${chargeText(r)} ✔（${vs}）`;
+    return `合計 ${fmtMoney(r.collected)} ＝ ${chargeText(r)}（${vs}）`;
   }
   return r.collectedMinusReference === 0
-    ? `合計 ${fmtMoney(r.collected)} ＝ 台電帳單 ${fmtMoney(r.reference.total)} ✔`
+    ? `合計 ${fmtMoney(r.collected)} ＝ 台電帳單 ${fmtMoney(r.reference.total)}`
     : `合計 ${fmtMoney(r.collected)}（台電帳單 ${fmtMoney(r.reference.total)}，差額 ${signedMoney(r.collectedMinusReference)}）`;
 }
 
-/** Custom mode only: the cap check sentence, prefixed ⚠ or ✔. */
+/** Custom mode only: the cap check sentence, prefixed 「符合上限：」 or 「超過上限：」. */
 export function complianceText(r, { withTotal = true } = {}) {
   const price = fmtCents(r.priceCents);
   const avg = avgPriceText(r);
-  if (!r.compliance.overcharge) return `✔ 每度 ${price} 元 ≤ 台電當期每度平均電價 ${avg} 元`;
+  if (!r.compliance.overcharge) return `符合上限：每度 ${price} 元 ≤ 台電當期每度平均電價 ${avg} 元`;
   const excessTotal = withTotal && r.collectedMinusReference > 0 ? `，本期合計比帳單多收 ${fmtMoney(r.collectedMinusReference)}` : '';
-  return `⚠ 每度 ${price} 元高於台電當期每度平均電價 ${avg} 元（每度多收 ${fmtRatio(r.compliance.excessNum, r.compliance.excessDen, 4)} 元）${excessTotal}。`
+  return `超過上限：每度 ${price} 元高於台電當期每度平均電價 ${avg} 元（每度多收 ${fmtRatio(r.compliance.excessNum, r.compliance.excessDen, 4)} 元）${excessTotal}。`
     + `113年7月15日起簽訂之租約，每度最高可收 ${fmtCents(r.cap.maxLegalCents)} 元。`;
 }
 
@@ -102,7 +102,7 @@ export function formatLineMessage(r, { periodLabel = '' } = {}) {
   const label = String(periodLabel ?? '').trim();
   const out = [];
 
-  out.push(`⚡ ${label ? `${label} ` : ''}電費分攤`);
+  out.push(`${label ? `${label} ` : ''}電費分攤`);
   out.push(billLineText(r));
   out.push(avgLineText(r));
   if (r.mode === 'custom') {

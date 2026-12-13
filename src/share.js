@@ -115,7 +115,7 @@ export function roomDetailLines(v) {
   return lines;
 }
 
-export const roomTitleText = (v) => `⚡ ${v.periodLabel ? `${v.periodLabel} ` : ''}電費：${v.room.name}`;
+export const roomTitleText = (v) => `${v.periodLabel ? `${v.periodLabel} ` : ''}電費：${v.room.name}`;
 
 /** Plain text for one tenant: only their room. `link` (optional) is appended for the detail page. */
 export function formatRoomMessage(v, { link = '' } = {}) {

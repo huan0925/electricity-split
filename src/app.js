@@ -30,6 +30,15 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/** Line icons (24×24, stroked with currentColor) used instead of emoji. */
+const ICONS = {
+  close: ['M6 6l12 12', 'M18 6 6 18'],
+  check: ['M5 12.5l4.5 4.5L19 7'],
+  plug: ['M9 3v5', 'M15 3v5', 'M6 8h12v3a6 6 0 0 1-12 0Z', 'M12 17v4'],
+};
+const icon = (name, cls = 'icon') => s('svg', { class: cls, viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' },
+  ICONS[name].map((d) => s('path', { d })));
+
 /** Same as h() for SVG elements. */
 function s(tag, attrs = {}, ...children) {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -46,7 +55,7 @@ function addRoom() {
     h('label', {}, '房間名稱', h('input', { 'data-f': 'name', placeholder: defaultRoomName(roomsEl.children.length) })),
     h('label', {}, '上期讀數', h('input', { 'data-f': 'prev', inputmode: 'numeric', placeholder: '例：1000' })),
     h('label', {}, '本期讀數', h('input', { 'data-f': 'curr', inputmode: 'numeric', placeholder: '例：1200' })),
-    h('button', { type: 'button', class: 'remove', 'aria-label': '刪除此房間', onclick: () => { if (roomsEl.children.length > 1) { row.remove(); update(); } } }, '✕'),
+    h('button', { type: 'button', class: 'remove', 'aria-label': '刪除此房間', onclick: () => { if (roomsEl.children.length > 1) { row.remove(); update(); } } }, icon('close')),
     h('p', { class: 'kwh' }),
   );
   roomsEl.append(row);
@@ -121,7 +130,7 @@ function syncVisibility(raw) {
     row.querySelector('[data-f="name"]').placeholder = defaultRoomName(i);
     row.querySelector('.remove').disabled = roomsEl.children.length <= 1;
     row.querySelector('.kwh').textContent = Number.isInteger(prev) && Number.isInteger(curr) && curr >= prev
-      ? `⚡ 本期用電 ${fmtInt(curr - prev)} 度` : '';
+      ? `本期用電 ${fmtInt(curr - prev)} 度` : '';
   });
 }
 
@@ -204,7 +213,7 @@ function renderTiers(r) {
   const p = r.progressive;
   const diff = r.billDiff === null ? '' : r.billDiff === 0 ? '（與帳單相符）' : `（帳單 ${r.billDiff > 0 ? '多' : '少'} ${fmtMoney(Math.abs(r.billDiff))}）`;
   return h('div', { class: 'tiers' },
-    h('h3', { class: 'section-title' }, '🪜 台電帳單怎麼算出來的'),
+    h('h3', { class: 'section-title' }, '台電帳單怎麼算出來的'),
     h('p', { class: 'hint' }, '電費是「累進」的：用得越多，後面每一度越貴。每一階的面積就是那一段的電費。'),
     tierChart(r),
     h('details', {},
@@ -236,10 +245,10 @@ function useLegalMax(r) {
 function renderCompliance(r) {
   const text = complianceText(r);
   if (!r.compliance.overcharge) {
-    return h('div', { class: 'banner ok' }, h('strong', { class: 'banner-title' }, '👍 每度價格在合法範圍內'), text);
+    return h('div', { class: 'banner ok' }, h('strong', { class: 'banner-title' }, '每度價格在合法範圍內'), text);
   }
   return h('div', { class: 'banner warn' },
-    h('strong', { class: 'banner-title' }, '💡 每度價格超過合法上限，調整一下就好'),
+    h('strong', { class: 'banner-title' }, '每度價格超過合法上限，調整一下就好'),
     text,
     r.cap.maxLegalCents > 0 && h('button', { type: 'button', onclick: () => useLegalMax(r) },
       `改成每度 ${fmtCents(r.cap.maxLegalCents)} 元（合法上限）`),
@@ -280,14 +289,14 @@ function renderResult(raw) {
   if (!STEP2[raw.mode]) return null;
   const head = h('h2', { class: 'step-head' }, h('span', { class: 'step-num', 'aria-hidden': 'true' }, '4'), '分攤結果');
   if (isEmpty(raw)) {
-    resultsEl.append(head, h('p', { class: 'empty' }, h('span', { class: 'big-emoji', 'aria-hidden': 'true' }, '🔌'),
+    resultsEl.append(head, h('p', { class: 'empty' }, icon('plug', 'empty-icon'),
       '填好帳單總度數和各房電表讀數，結果會在這裡即時顯示。'));
     return null;
   }
   const r = computeSplit(toInput(raw));
   resultsEl.append(head);
   if (!r.ok) {
-    resultsEl.append(h('div', { class: 'errors-box' }, h('p', {}, '🔍 還差一點，有幾個地方再確認一下：'),
+    resultsEl.append(h('div', { class: 'errors-box' }, h('p', {}, '還差一點，有幾個地方再確認一下：'),
       h('ul', { class: 'errors' }, r.errors.map((e) => h('li', {}, e.message)))));
     return r;
   }
@@ -301,15 +310,15 @@ function renderResult(raw) {
       h('p', { class: 'hero-label' }, custom ? `本期 ${r.roomCount} 間應收合計` : `本期 ${r.roomCount} 間電費合計`),
       h('p', { class: 'hero-amount' }, fmtMoney(r.collected)),
       h('p', { class: 'reconcile' }, reconcileText(r))),
-    h('h3', { class: 'section-title' }, '🔌 誰用了多少電'),
+    h('h3', { class: 'section-title' }, '誰用了多少電'),
     ...usageBar(r),
-    h('h3', { class: 'section-title' }, '🏠 各房應繳'),
+    h('h3', { class: 'section-title' }, '各房應繳'),
     h('div', { class: 'room-cards' }, r.rooms.map((room, i) => roomCard(r, room, i, maxEff))),
   );
 
   const referenceLabel = r.reference.source === 'bill' ? '台電帳單金額' : custom ? '台電帳單金額（累進費率估算）' : '帳單金額（累進費率估算）';
   resultsEl.append(
-    h('h3', { class: 'section-title' }, '🧾 帳單小抄'),
+    h('h3', { class: 'section-title' }, '帳單小抄'),
     h('dl', { class: 'summary' },
       h('dt', {}, '台電帳單'), h('dd', {}, `${fmtInt(r.totalKwh)} 度`),
       custom && [h('dt', {}, '本期應收總額'), h('dd', {}, chargeText(r))],
@@ -326,7 +335,7 @@ function renderResult(raw) {
   resultsEl.append(renderTiers(r));
 
   resultsEl.append(
-    h('h3', { class: 'section-title' }, '💬 傳給每位房客'),
+    h('h3', { class: 'section-title' }, '傳給每位房客'),
     h('p', { class: 'hint' }, '每間只看得到自己的金額、度數和算式。按「用 LINE 傳」選房客就能送出；連結打開是一張清楚的帳單，資料都在連結裡，不會存到任何伺服器。'),
     ...r.rooms.map((_, i) => renderRoomShare(r, i, raw.periodLabel)),
   );
@@ -336,10 +345,10 @@ function renderResult(raw) {
   box.value = text;
   const status = h('p', { class: 'copy-status', role: 'status' });
   resultsEl.append(h('div', { class: 'combined' },
-    h('h3', { class: 'section-title' }, '👥 全部房間合併成一則'),
+    h('h3', { class: 'section-title' }, '全部房間合併成一則'),
     h('p', { class: 'hint' }, '所有房間的明細在同一則訊息，適合房客群組或自己留存。'),
     h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '📋 一鍵複製'),
+      h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '一鍵複製'),
       h('a', { class: 'btn line-btn', href: lineShareUrl(text), target: '_blank', rel: 'noopener' }, '用 LINE 傳')),
     status,
     h('details', {}, h('summary', {}, '預覽合併訊息'), box),
@@ -364,8 +373,8 @@ function renderRoomShare(r, i, periodLabel) {
     h('p', { class: 'share-head' }, h('span', { class: 'name' }, view.room.name), h('span', { class: 'money' }, fmtMoney(view.room.amount))),
     h('div', { class: 'btn-row' },
       h('a', { class: 'btn line-btn', href: lineShareUrl(text), target: '_blank', rel: 'noopener', 'aria-label': `用 LINE 傳給 ${view.room.name}` }, '用 LINE 傳'),
-      h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '📋 複製訊息'),
-      h('button', { type: 'button', class: 'secondary', onclick: () => copy(link, linkBox, status, '已複製連結。') }, '🔗 複製連結'),
+      h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '複製訊息'),
+      h('button', { type: 'button', class: 'secondary', onclick: () => copy(link, linkBox, status, '已複製連結。') }, '複製連結'),
     ),
     status,
     h('details', {}, h('summary', {}, '預覽訊息與連結'), box, linkBox),
@@ -394,7 +403,7 @@ function renderTenant() {
   const text = formatRoomMessage(v, { link: location.href });
   const status = h('p', { class: 'copy-status', role: 'status' });
   tenantEl.replaceChildren(
-    h('p', { class: 'greet' }, '📩 房東傳來的電費明細'),
+    h('p', { class: 'greet' }, '房東傳來的電費明細'),
     h('h2', {}, roomTitleText(v)),
     h('p', { class: 'amount' }, '應繳 ', h('strong', {}, fmtMoney(v.room.amount))),
     h('div', { class: 'split-viz', style: `--room-color:${roomColor(0)}` },
@@ -403,9 +412,9 @@ function renderTenant() {
         h('span', { class: 'public-fill', style: `width:${pct(share, eff)}` })),
       h('p', { class: 'meter-key' }, `你的用電 ${fmtInt(v.room.kwh)} 度 ＋ 公共分攤 ${publicShareText(v)} 度`)),
     h('ul', { class: 'room-lines' }, roomDetailLines(v).map((line) => h('li', {}, line))),
-    h('button', { type: 'button', class: 'secondary wide', onclick: () => copy(text, null, status) }, '📋 複製這份明細'),
+    h('button', { type: 'button', class: 'secondary wide', onclick: () => copy(text, null, status) }, '複製這份明細'),
     status,
-    h('p', { class: 'verified' }, '✔ 金額和算式已自動核對，連結內容若被改過，這頁只會顯示「連結無法讀取」。這份帳單只存在連結裡，不會上傳。'),
+    h('p', { class: 'verified' }, icon('check', 'inline-icon'), '金額和算式已自動核對，連結內容若被改過，這頁只會顯示「連結無法讀取」。這份帳單只存在連結裡，不會上傳。'),
     back,
   );
 }
@@ -413,14 +422,14 @@ function renderTenant() {
 async function copy(text, box, status, done = '已複製，貼到 LINE 即可。') {
   try {
     await navigator.clipboard.writeText(text);
-    status.textContent = `✔ ${done}`;
+    status.textContent = done;
   } catch {
     const details = box?.closest('details');
     if (details) details.open = true; // a box inside a closed <details> cannot be selected
     box?.focus();
     box?.select();
     const ok = box && document.execCommand && document.execCommand('copy');
-    status.textContent = ok ? `✔ ${done}` : (box ? '無法自動複製，文字已選取，請長按複製。' : '無法自動複製，請長按選取文字。');
+    status.textContent = ok ? done : (box ? '無法自動複製，文字已選取，請長按複製。' : '無法自動複製，請長按選取文字。');
   }
 }
 

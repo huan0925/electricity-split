@@ -7,16 +7,16 @@
   <meta name="format-detection" content="telephone=no">
   <title>分表電費分攤｜台電累進電價・合法上限檢查</title>
   <meta name="description" content="房東免費工具：依台電帳單分攤各房電費、公共電平分、檢查每度電價是否超過合法上限，一鍵傳 LINE 給每位房客。">
-  <link rel="stylesheet" href="styles.css?v=20261213-1935">
+  <link rel="stylesheet" href="styles.css?v=20261213-1948">
   <!-- Cache-busting: `npm run bump` rewrites every ?v= on each deploy; test/assets.test.js checks they agree. -->
   <script type="importmap">
   {
     "imports": {
-      "./src/calc.js": "./src/calc.js?v=20261213-1935",
-      "./src/form.js": "./src/form.js?v=20261213-1935",
-      "./src/message.js": "./src/message.js?v=20261213-1935",
-      "./src/rates.js": "./src/rates.js?v=20261213-1935",
-      "./src/share.js": "./src/share.js?v=20261213-1935"
+      "./src/calc.js": "./src/calc.js?v=20261213-1948",
+      "./src/form.js": "./src/form.js?v=20261213-1948",
+      "./src/message.js": "./src/message.js?v=20261213-1948",
+      "./src/rates.js": "./src/rates.js?v=20261213-1948",
+      "./src/share.js": "./src/share.js?v=20261213-1948"
     }
   }
   </script>
@@ -56,10 +56,10 @@
         <p class="lead">選好後，下一步只會出現這個方式要填的欄位。</p>
         <div class="choices">
           <label class="choice big"><input type="radio" name="mode" value="taipower">
-            <span class="choice-icon" aria-hidden="true">🧾</span>
+            <svg class="choice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
             <span><strong>照台電帳單平均分</strong> <em class="pill">建議</em><br><small>合法、各房加起來剛好等於帳單，最不會有爭議</small></span></label>
           <label class="choice big"><input type="radio" name="mode" value="custom">
-            <span class="choice-icon" aria-hidden="true">✏️</span>
+            <svg class="choice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>
             <span><strong>我自己訂每度價格</strong><br><small>例如每度 5 元，會幫你檢查有沒有超過合法上限</small></span></label>
         </div>
         <div id="customFields" class="subcard" hidden>
@@ -114,7 +114,7 @@
         <p class="hint" id="chargeHint" hidden>＝ 總度數 × 你設定的每度價格，各房合計剛好等於這個金額。</p>
         <p class="hint" id="billAmountHint"></p>
         <div id="capCheck" class="subcard" hidden>
-          <h3>🛡️ 合法上限檢查：台電帳單</h3>
+          <h3>合法上限檢查：台電帳單</h3>
         </div>
       </section>
 
@@ -142,6 +142,6 @@
     <p id="rateSource"></p>
   </footer>
 
-  <script type="module" src="src/app.js?v=20261213-1935"></script>
+  <script type="module" src="src/app.js?v=20261213-1948"></script>
 </body>
 </html>

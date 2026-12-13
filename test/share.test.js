@@ -33,7 +33,7 @@ test('per-room message has only that room: amount, kWh, public share, formula; n
   const msg = formatRoomMessage(roomView(r, 1, { periodLabel: '115年10–11月' }), { link });
   const lines = msg.split('\n');
   assert.deepEqual(lines.slice(0, 8), [
-    '⚡ 115年10–11月 電費：B',
+    '115年10–11月 電費：B',
     '應繳：$624',
     '電表 500 → 750，自用 250 度',
     '公共用電：75 度，3 間平分，每間 25 度',
@@ -52,7 +52,7 @@ test('public meter wording and custom price cap check are kept per room', () => 
   assert.match(msg, /公共用電：75 度（公共電表），3 間平分，每間 25 度/);
   assert.match(msg, /台電帳單：800 度／約 \$1,815（依累進費率估算/);
   assert.match(msg, /每度收費：3 元（房東自訂，全年同價）/);
-  assert.match(msg, /⚠ 每度 3 元高於台電當期每度平均電價 2\.2688 元/);
+  assert.match(msg, /超過上限：每度 3 元高於台電當期每度平均電價 2\.2688 元/);
   assert.doesNotMatch(msg, /本期合計/); // group total belongs to the landlord, not one tenant
   assert.match(msg, /\(200 \+ 25\) 度 × 3 元 = 675 → \$675/);
 });

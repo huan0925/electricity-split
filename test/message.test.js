@@ -21,7 +21,7 @@ const input = (over = {}) => ({
 test('Taipower mode message shows bill, average, public share, per-room formula and reconciliation', () => {
   const msg = formatLineMessage(computeSplit(input()), { periodLabel: '115年10–11月' });
   const expectLines = [
-    '⚡ 115年10–11月 電費分攤',
+    '115年10–11月 電費分攤',
     '台電帳單：800 度／$1,815（雙月・非夏月）',
     '每度平均電價：$1,815 ÷ 800 度 = 2.2688 元',
     '公共用電：800 − 725 = 75 度，3 間平分，每間 25 度',
@@ -31,7 +31,7 @@ test('Taipower mode message shows bill, average, public share, per-room formula 
     '【B】$624',
     '  (250 + 25) 度 × $1,815 ÷ 800 度 = 623.91 → $624（尾差 +1）',
     '【C】$681',
-    '合計 $1,815 ＝ 台電帳單 $1,815 ✔',
+    '合計 $1,815 ＝ 台電帳單 $1,815',
     '收費方式：依台電帳單每度平均電價分攤，未加價。',
   ];
   const lines = msg.split('\n');
@@ -43,15 +43,15 @@ test('Taipower mode message shows bill, average, public share, per-room formula 
 test('custom year-round compliant message', () => {
   const msg = formatLineMessage(computeSplit(input({ mode: 'custom', custom: { pricing: 'flat', flat: '2.2' } })), {});
   const lines = msg.split('\n');
-  assert.equal(lines[0], '⚡ 電費分攤');
+  assert.equal(lines[0], '電費分攤');
   for (const l of [
     '台電帳單：800 度／$1,815（雙月）', // year-round price: no season was picked, none is claimed
     '每度收費：2.2 元（房東自訂，全年同價）',
     '應收總額：800 度 × 2.2 元 = $1,760',
     '【A】$495',
     '  (200 + 25) 度 × 2.2 元 = 495 → $495',
-    '合計 $1,760 ＝ 800 度 × 2.2 元 = $1,760 ✔（台電帳單 $1,815，差額 −$55）',
-    '✔ 每度 2.2 元 ≤ 台電當期每度平均電價 2.2688 元',
+    '合計 $1,760 ＝ 800 度 × 2.2 元 = $1,760（台電帳單 $1,815，差額 −$55）',
+    '符合上限：每度 2.2 元 ≤ 台電當期每度平均電價 2.2688 元',
   ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${msg}`);
 });
 
@@ -60,8 +60,8 @@ test('custom overcharge message carries the warning numbers', () => {
   const lines = msg.split('\n');
   for (const l of [
     '應收總額：800 度 × 5 元 = $4,000',
-    '合計 $4,000 ＝ 800 度 × 5 元 = $4,000 ✔（台電帳單 $1,815，差額 +$2,185）',
-    '⚠ 每度 5 元高於台電當期每度平均電價 2.2688 元（每度多收 2.7313 元），本期合計比帳單多收 $2,185。113年7月15日起簽訂之租約，每度最高可收 2.26 元。',
+    '合計 $4,000 ＝ 800 度 × 5 元 = $4,000（台電帳單 $1,815，差額 +$2,185）',
+    '超過上限：每度 5 元高於台電當期每度平均電價 2.2688 元（每度多收 2.7313 元），本期合計比帳單多收 $2,185。113年7月15日起簽訂之租約，每度最高可收 2.26 元。',
   ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${msg}`);
 });
 
@@ -86,7 +86,7 @@ test('seasonal price label, estimated bill, fractional public share', () => {
     // 800 × 5.5 = $4,400; raw 1,228.33 / 1,503.33 / 1,668.33 floor to 4,399, the tie gives +1 to A
     '應收總額：800 度 × 5.5 元 = $4,400',
     '  (200 + 23.33) 度 × 5.5 元 = 1,228.33 → $1,229（尾差 +1）',
-    '合計 $4,400 ＝ 800 度 × 5.5 元 = $4,400 ✔（台電帳單估算 $3,067，差額 +$1,333）',
+    '合計 $4,400 ＝ 800 度 × 5.5 元 = $4,400（台電帳單估算 $3,067，差額 +$1,333）',
   ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${lines.join('\n')}`);
 });
 
@@ -96,7 +96,7 @@ test('formatter refuses invalid results', () => {
 
 test('blank period label does not leave a double space', () => {
   const msg = formatLineMessage(computeSplit(input()), { periodLabel: '   ' });
-  assert.equal(msg.split('\n')[0], '⚡ 電費分攤');
+  assert.equal(msg.split('\n')[0], '電費分攤');
 });
 
 test('overcharge where rounding keeps the total at the bill never claims "多收 $0"', () => {
@@ -108,7 +108,7 @@ test('overcharge where rounding keeps the total at the bill never claims "多收
   assert.equal(r.compliance.overcharge, true);
   assert.equal(r.collectedMinusReference, 0);
   const msg = formatLineMessage(r, {});
-  assert.ok(msg.includes('⚠ 每度 1.01 元高於台電當期每度平均電價 1 元（每度多收 0.01 元）。113年7月15日起簽訂之租約，每度最高可收 1 元。'), msg);
+  assert.ok(msg.includes('超過上限：每度 1.01 元高於台電當期每度平均電價 1 元（每度多收 0.01 元）。113年7月15日起簽訂之租約，每度最高可收 1 元。'), msg);
   assert.doesNotMatch(msg, /多收 \$0/);
 });
 
@@ -121,11 +121,11 @@ test('public kWh from a public meter: message names the meter and how the total 
   assert.match(msg, /^公共用電：75 度（公共電表；總度數 = 各房 725 \+ 公共 75 = 800 度），3 間平分，每間 25 度$/m);
   assert.match(msg, /^【C】\$681$/m);
   assert.match(msg, /^  \(275 \+ 25\) 度 × \$1,815 ÷ 800 度 = 680\.63 → \$681（尾差 \+1）$/m);
-  assert.match(msg, /^合計 \$1,815 ＝ 台電帳單 \$1,815 ✔$/m);
+  assert.match(msg, /^合計 \$1,815 ＝ 台電帳單 \$1,815$/m);
 });
 
 test('auto-filled (estimated) bill is labelled as an estimate in the message', () => {
   const msg = formatLineMessage(computeSplit(input({ billAmount: null, season: 'summer' })));
   assert.match(msg, /^台電帳單：800 度／約 \$2,030（依累進費率估算，雙月・夏月）$/m);
-  assert.match(msg, /^合計 \$2,030 ＝ 台電帳單 \$2,030 ✔$/m);
+  assert.match(msg, /^合計 \$2,030 ＝ 台電帳單 \$2,030$/m);
 });

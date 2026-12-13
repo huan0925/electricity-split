@@ -127,7 +127,7 @@ test('Taipower mode end to end: reconciles to the bill and builds the LINE messa
   type($('[name="billAmount"]'), '1815');
   fillRooms([['A', '1000', '1200'], ['B', '500', '750'], ['C', '0', '275']]);
 
-  assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815 ✔/);
+  assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815/);
   assert.match(results(), /與帳單相符/);
   assert.match(results(), /電表 1,000 → 1,200，自用 200 度/); // readings shown on the page, not only in LINE
   assert.match(results(), /\(250 \+ 25\) 度 × \$1,815 ÷ 800 度 = 623\.91 → \$624（尾差 \+1）/);
@@ -149,7 +149,7 @@ test('each room gets its own LINE message and link, and the combined message sta
     [['A', '$510'], ['B', '$624'], ['C', '$681']]);
   const b = cards[1];
   const msg = b.querySelector('textarea').value;
-  assert.match(msg, /^⚡ 115年10–11月 電費：B\n應繳：\$624/);
+  assert.match(msg, /^115年10–11月 電費：B\n應繳：\$624/);
   assert.doesNotMatch(msg, /\$510|\$681/);
   const link = b.querySelector('.room-link').value;
   assert.ok(link.startsWith('https://example.test/#v=1&'));
@@ -207,14 +207,14 @@ test('bill amount auto-fills from total kWh, follows season and months, and can 
   months.value = '1';
   months.dispatchEvent(new window.Event('change', { bubbles: true }));
   assert.equal(bill.value, '3067');
-  assert.match(results(), /合計 \$3,067 ＝ 台電帳單 \$3,067 ✔/);
+  assert.match(results(), /合計 \$3,067 ＝ 台電帳單 \$3,067/);
 
   type(bill, '1900'); // actual bill differs → manual override wins and is no longer auto
   assert.equal(bill.classList.contains('auto'), false);
   assert.equal($('[data-tag-for="billAmount"]').hidden, true);
   type($('[name="totalKwh"]'), '810');
   assert.equal(bill.value, '1900');
-  assert.match(results(), /合計 \$1,900 ＝ 台電帳單 \$1,900 ✔/);
+  assert.match(results(), /合計 \$1,900 ＝ 台電帳單 \$1,900/);
 
   season.value = 'nonSummer';
   season.dispatchEvent(new window.Event('change', { bubbles: true }));
@@ -242,7 +242,7 @@ test('entering public kWh without a total derives the total and the bill, and st
   assert.equal(total.value, '800');
   assert.ok(total.classList.contains('auto'));
   assert.equal(bill.value, '1815');
-  assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815 ✔/);
+  assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815/);
   const msg = $('#lineAll').value;
   assert.match(msg, /公共用電：75 度（公共電表；總度數 = 各房 725 \+ 公共 75 = 800 度），3 間平分，每間 25 度/);
   assert.match(msg, /【A】\$510/);
@@ -268,7 +268,7 @@ test('custom year-round overcharge shows the warning numbers', () => {
   assert.equal($('[name="billAmount"]').value, '1815');
   assert.match(results(), /本期應收總額800 度 × 5 元 = \$4,000/);
   assert.match(results(), /台電帳單金額（檢查上限用）\$1,815/);
-  assert.match(results(), /合計 \$4,000 ＝ 800 度 × 5 元 = \$4,000 ✔（台電帳單 \$1,815，差額 \+\$2,185）/);
+  assert.match(results(), /合計 \$4,000 ＝ 800 度 × 5 元 = \$4,000（台電帳單 \$1,815，差額 \+\$2,185）/);
   assert.match($('#lineAll').value, /^應收總額：800 度 × 5 元 = \$4,000$/m);
   const warn = $('.banner.warn');
   assert.ok(warn, 'warning banner shown');
@@ -293,7 +293,7 @@ test('custom mode: the Taipower bill changes only the cap check, never what room
   const bill = $('[name="billAmount"]');
   type(bill, '4000'); // cap 4000 / 800 = 5 → $5 is now allowed
   assert.equal($('.banner.warn'), null);
-  assert.match($('.banner.ok').textContent, /✔ 每度 5 元 ≤ 台電當期每度平均電價 5 元/);
+  assert.match($('.banner.ok').textContent, /符合上限：每度 5 元 ≤ 台電當期每度平均電價 5 元/);
   assert.match($('#lineAll').value, /【A】\$1,125/);
   assert.equal($('[name="chargeAmount"]').value, '4000');
   type(bill, ''); // back to the estimate
@@ -307,14 +307,14 @@ test('custom price at the legal max shows compliance instead', () => {
   type($('[name="flat"]'), '2.26');
   assert.equal($('[name="chargeAmount"]').value, '1808'); // 800 × 2.26
   assert.equal($('.banner.warn'), null);
-  assert.match($('.banner.ok').textContent, /✔ 每度 2\.26 元 ≤ 台電當期每度平均電價 2\.2688 元/);
+  assert.match($('.banner.ok').textContent, /符合上限：每度 2\.26 元 ≤ 台電當期每度平均電價 2\.2688 元/);
 });
 
 test('switching method keeps entered data; a leftover custom price never affects Taipower amounts', () => {
   choose('mode', 'taipower');
   assert.equal($('.banner.warn'), null);
   assert.equal($('.banner.ok'), null);
-  assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815 ✔/);
+  assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815/);
   assert.match($('#lineAll').value, /【A】\$510/);
   choose('mode', 'custom');
   assert.equal($('[name="flat"]').value, '2.26');
