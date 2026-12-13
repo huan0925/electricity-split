@@ -1,9 +1,9 @@
 // DOM wiring only: read form → computeSplit → render. All maths live in calc.js.
-import { computeSplit, MAX_ROOMS, defaultRoomName } from './calc.js';
+import { computeSplit, autoFill, MAX_ROOMS, defaultRoomName } from './calc.js';
 import { toInput, toInt } from './form.js';
 import {
   formatLineMessage, fmtInt, fmtMoney, fmtCents,
-  avgPriceText, publicShareText, roomFormulaText, readingsText, reconcileText, complianceText,
+  avgPriceText, publicKwhText, publicShareText, roomFormulaText, readingsText, reconcileText, complianceText,
 } from './message.js';
 import { RATES, seasonForMonth } from './rates.js';
 
@@ -36,12 +36,20 @@ function addRoom() {
   update();
 }
 
+// Fields marked data-auto are filled in by the page until the user types their own value;
+// clearing the field hands it back to the page. Only typed values are read as input.
+const AUTO_FIELDS = ['totalKwh', 'billAmount', 'publicKwh'];
+const field = (name) => form.elements.namedItem(name);
+const isManual = (name) => field(name).dataset.manual === '1';
+
 function readRaw() {
   const fd = new FormData(form);
   const get = (k) => String(fd.get(k) ?? '');
+  const typed = (k) => (isManual(k) ? get(k) : '');
   return {
     periodLabel: get('periodLabel'),
-    months: get('months'), season: get('season'), totalKwh: get('totalKwh'), billAmount: get('billAmount'),
+    months: get('months'), season: get('season'),
+    totalKwh: typed('totalKwh'), billAmount: typed('billAmount'), publicKwh: typed('publicKwh'),
     mode: get('mode'), pricing: get('pricing'), flat: get('flat'), summer: get('summer'), nonSummer: get('nonSummer'),
     rooms: [...roomsEl.children].map((row) => {
       const v = (f) => row.querySelector(`[data-f="${f}"]`).value;
@@ -54,13 +62,13 @@ function readRaw() {
 const STEP2 = {
   taipower: {
     title: '2. 台電帳單',
-    billLabel: '帳單金額 NT$（建議填）',
-    billHint: '各房依「帳單金額 ÷ 總度數」的每度平均電價分攤；金額空白則依台電累進費率估算。',
+    billLabel: '帳單金額 NT$',
+    billHint: '填總度數後，金額依台電累進費率（季別、單／雙月）自動帶入；實際帳單金額不同時直接改成帳單上的數字。各房依「帳單金額 ÷ 總度數」的每度平均電價分攤。',
   },
   custom: {
     title: '2. 台電帳單與自訂價格',
     billLabel: '帳單金額 NT$（用來檢查上限）',
-    billHint: '「帳單金額 ÷ 總度數」是合法每度上限，用來檢查你的自訂價格；金額空白則依台電累進費率估算。',
+    billHint: '填總度數後，金額依台電累進費率自動帶入，實際帳單不同時請修改。「帳單金額 ÷ 總度數」是合法每度上限，用來檢查你的自訂價格。',
   },
 };
 
@@ -86,8 +94,21 @@ function syncVisibility(raw) {
   });
 }
 
+/** Writes derived total kWh / public kWh / bill amount into every field the user has not typed in. */
+function syncAutoFields(raw) {
+  const auto = autoFill(toInput(raw));
+  for (const name of AUTO_FIELDS) {
+    const el = field(name);
+    const manual = isManual(name);
+    if (!manual) el.value = auto[name] === null ? '' : String(auto[name]);
+    const isAuto = !manual && el.value !== '';
+    el.classList.toggle('auto', isAuto);
+    form.querySelector(`[data-tag-for="${name}"]`).hidden = !isAuto;
+  }
+}
+
 function isEmpty(raw) {
-  return !raw.totalKwh.trim() && raw.rooms.every((r) => !r.prev.trim() && !r.curr.trim());
+  return !raw.totalKwh.trim() && !raw.publicKwh.trim() && raw.rooms.every((r) => !r.prev.trim() && !r.curr.trim());
 }
 
 function renderTiers(r) {
@@ -130,13 +151,14 @@ function renderResult(raw) {
   }
 
   resultsEl.append(h('dl', { class: 'summary' },
-    h('dt', {}, r.reference.source === 'bill' ? '台電帳單金額' : '估算帳單金額'), h('dd', {}, fmtMoney(r.reference.total)),
+    h('dt', {}, '台電帳單'), h('dd', {}, `${fmtInt(r.totalKwh)} 度`),
+    h('dt', {}, r.reference.source === 'bill' ? '台電帳單金額' : '帳單金額（累進費率估算）'), h('dd', {}, fmtMoney(r.reference.total)),
     h('dt', {}, '當期每度平均電價'), h('dd', {}, `${avgPriceText(r)} 元`),
     h('dt', {}, '合法每度上限（取到分）'), h('dd', {}, `${fmtCents(r.cap.maxLegalCents)} 元`),
-    h('dt', {}, '公共用電'), h('dd', {}, `${fmtInt(r.publicKwh)} 度（每間 ${publicShareText(r)} 度）`),
+    h('dt', {}, '公共用電'), h('dd', {}, `${publicKwhText(r)}，${r.rooms.length} 間平分，每間 ${publicShareText(r)} 度`),
   ));
   if (r.reference.source === 'estimated') {
-    resultsEl.append(h('p', { class: 'lead' }, '未填帳單金額，以累進費率估算；請盡量填入帳單上的實際金額。'));
+    resultsEl.append(h('p', { class: 'lead' }, '帳單金額是依台電累進費率自動帶入的估算值；與實際帳單不同時，請在上方改成帳單金額。'));
   }
 
   resultsEl.append(h('table', {},
@@ -177,6 +199,7 @@ async function copy(text, box, status) {
 
 function update() {
   const raw = readRaw();
+  syncAutoFields(raw);
   syncVisibility(raw);
   renderResult(raw);
 }
@@ -185,7 +208,10 @@ form.elements.namedItem('season').value = seasonForMonth(new Date().getMonth() +
 document.getElementById('rateSource').textContent =
   `費率依據：${RATES.name}，查核日 ${RATES.verifiedOn}。${RATES.note}`;
 document.getElementById('addRoom').addEventListener('click', addRoom);
-form.addEventListener('input', update);
+form.addEventListener('input', (e) => {
+  if (e.target.hasAttribute?.('data-auto')) e.target.dataset.manual = e.target.value.trim() ? '1' : '';
+  update();
+});
 form.addEventListener('change', update);
 form.addEventListener('submit', (e) => e.preventDefault());
 for (let i = 0; i < 3; i++) addRoom();

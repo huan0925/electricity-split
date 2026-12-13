@@ -13,9 +13,10 @@ reconciled to the bill, ready to paste into LINE. Not a rent system.
 | Period label | Free text, e.g. `115年10–11月`. Optional. |
 | Billing months | 1 or 2 (default 2). |
 | Season | `summer` / `nonSummer` (default: nonSummer for Oct–May, summer for Jun–Sep, based on today). |
-| Bill total kWh | Integer ≥ 1. |
-| Actual bill amount (NT$) | Integer ≥ 0, optional. |
+| Bill total kWh | Integer ≥ 1. Auto-filled as Σ room kWh + public kWh when only public kWh is entered. |
+| Actual bill amount (NT$) | Integer ≥ 0. Auto-filled with the progressive charge for total kWh × season × billing months; the user can type over it when the real bill differs (clearing it returns to auto). |
 | Rooms (1–10) | name, previous reading, current reading (integers, current ≥ previous). |
+| Public kWh | Integer ≥ 0, optional (e.g. a public sub-meter). Auto-filled as total kWh − Σ room kWh. |
 | Mode | `taipower` or `custom`. Chosen first (step 1); no default. |
 | Custom pricing | `flat` (default) price, or `seasonal` summer + non-summer prices. Price > 0 with at most 2 decimals. |
 
@@ -30,7 +31,8 @@ reconciled to the bill, ready to paste into LINE. Not a rent system.
 Switching method keeps every value entered. A fixed flat amount per room is not supported.
 
 ## Definitions
-- `roomKwh_i = current_i − previous_i`; `publicKwh = totalKwh − Σ roomKwh_i` (must be ≥ 0).
+- `roomKwh_i = current_i − previous_i`; `totalKwh = Σ roomKwh_i + publicKwh`.
+  Give either one and the other is derived (`publicKwh` must be ≥ 0); give both and they must agree.
 - `publicShare = publicKwh / N` (N = rooms).
 - `effectiveKwh_i = roomKwh_i + publicShare`.
 - **Progressive charge**: per tier, `kWh in tier × rate`, tier bounds × billing months; sum rounded half-up to NT$.
@@ -48,14 +50,15 @@ Switching method keeps every value entered. A fixed flat amount per room is not 
 
 ## Output
 - Progressive tier table (tier range, kWh, rate, subtotal) + total, and diff vs actual bill if given.
-- Public kWh and per-room share.
+- Public kWh (derived `total − Σ rooms`, or entered from a public meter) and per-room share; included in every room's amount and in the LINE message.
 - Per room: readings, own kWh, public share, formula, raw value, final amount (and rounding adjustment in Taipower mode).
 - Totals: Σ rooms vs reference total (Taipower mode always equal).
 - Legal note, disclaimer, rate source + verified date.
 - LINE message text + one-click copy.
 
 ## Errors (block results, show message)
-Non-integer / negative readings; current < previous; totalKwh < Σ room kWh; no rooms / > 10 rooms;
+Non-integer / negative readings; current < previous; totalKwh < Σ room kWh; neither totalKwh nor publicKwh;
+publicKwh non-integer or negative; Σ room kWh + publicKwh ≠ totalKwh when both are entered; no rooms / > 10 rooms;
 invalid price; bill amount non-integer or negative.
 
 ## Legal note (shown verbatim in UI)

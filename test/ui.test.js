@@ -94,6 +94,74 @@ test('Taipower mode end to end: reconciles to the bill and builds the LINE messa
   assert.match(results(), /已複製/);
 });
 
+test('bill amount auto-fills from total kWh, follows season and months, and can be overridden', () => {
+  const bill = $('[name="billAmount"]');
+  type(bill, '');
+  assert.equal(bill.value, '1815'); // 800 kWh, 雙月, 非夏月
+  assert.ok(bill.classList.contains('auto'));
+  assert.equal($('[data-tag-for="billAmount"]').hidden, false);
+  assert.match(results(), /帳單金額（累進費率估算）/);
+  assert.match($('#results textarea').value, /約 \$1,815（依累進費率估算/);
+
+  const season = $('[name="season"]');
+  season.value = 'summer';
+  season.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(bill.value, '2030');
+  const months = $('[name="months"]');
+  months.value = '1';
+  months.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(bill.value, '3067');
+  assert.match(results(), /合計 \$3,067 ＝ 台電帳單 \$3,067 ✔/);
+
+  type(bill, '1900'); // actual bill differs → manual override wins and is no longer auto
+  assert.equal(bill.classList.contains('auto'), false);
+  assert.equal($('[data-tag-for="billAmount"]').hidden, true);
+  type($('[name="totalKwh"]'), '810');
+  assert.equal(bill.value, '1900');
+  assert.match(results(), /合計 \$1,900 ＝ 台電帳單 \$1,900 ✔/);
+
+  season.value = 'nonSummer';
+  season.dispatchEvent(new window.Event('change', { bubbles: true }));
+  months.value = '2';
+  months.dispatchEvent(new window.Event('change', { bubbles: true }));
+  type($('[name="totalKwh"]'), '800');
+  type(bill, '1815');
+});
+
+test('public kWh auto-fills from total − rooms, is split equally and appears in the result and LINE message', () => {
+  const pub = $('[name="publicKwh"]');
+  assert.equal(pub.value, '75');
+  assert.ok(pub.classList.contains('auto'));
+  assert.match(results(), /800 − 725 = 75 度，3 間平分，每間 25 度/);
+  assert.match($('#results textarea').value, /公共用電：800 − 725 = 75 度，3 間平分，每間 25 度/);
+});
+
+test('entering public kWh without a total derives the total and the bill, and still reconciles', () => {
+  const pub = $('[name="publicKwh"]');
+  const total = $('[name="totalKwh"]');
+  const bill = $('[name="billAmount"]');
+  type(total, '');
+  type(bill, '');
+  type(pub, '75');
+  assert.equal(total.value, '800');
+  assert.ok(total.classList.contains('auto'));
+  assert.equal(bill.value, '1815');
+  assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815 ✔/);
+  const msg = $('#results textarea').value;
+  assert.match(msg, /公共用電：75 度（公共電表；總度數 = 各房 725 \+ 公共 75 = 800 度），3 間平分，每間 25 度/);
+  assert.match(msg, /【A】\$510/);
+  assert.match(msg, /【B】\$624/);
+  assert.match(msg, /【C】\$681/);
+
+  type(total, '790'); // typed total that disagrees with rooms + public
+  assert.match(results(), /各房 725 度 \+ 公共 75 度 = 800 度，與台電帳單總度數 790 度不符/);
+  type(pub, ''); // back to auto: public = 790 − 725
+  assert.equal(pub.value, '65');
+  type(total, '800');
+  type(bill, '1815');
+  assert.equal(pub.value, '75');
+});
+
 test('custom year-round overcharge shows the warning numbers', () => {
   choose('mode', 'custom');
   assert.equal($('#customFields').hidden, false);

@@ -181,3 +181,51 @@ test('parsePriceCents', () => {
   assert.equal(parsePriceCents('abc'), null);
   assert.equal(parsePriceCents(''), null);
 });
+
+test('public kWh entered from a public meter is split equally and reconciles (total given and matching)', () => {
+  const r = computeSplit({ ...base(), publicKwh: 75 });
+  assert.equal(r.publicSource, 'meter');
+  assert.equal(r.totalSource, 'bill');
+  assert.equal(r.publicKwh, 75);
+  assert.deepEqual(amounts(r), [510, 624, 681]);
+  assert.equal(r.collected, 1815);
+});
+
+test('total kWh is derived as Σ rooms + public when only public kWh is given', () => {
+  // Σ 725 + public 75 = 800 → same split as the fixture.
+  const r = computeSplit({ ...base(), totalKwh: null, publicKwh: 75 });
+  assert.equal(r.ok, true);
+  assert.equal(r.totalKwh, 800);
+  assert.equal(r.totalSource, 'derived');
+  assert.deepEqual(r.rooms.map((x) => x.publicShare), [25, 25, 25]);
+  assert.deepEqual(amounts(r), [510, 624, 681]);
+  assert.equal(r.collected, 1815);
+});
+
+test('public kWh with no bill amount: estimated bill from derived total, rooms still reconcile', () => {
+  // public 90 → total 815; non-summer 2 mo: 240×1.78 + 420×2.26 + 155×3.13 = 1861.55 → 1862
+  const r = computeSplit({ ...base(), totalKwh: null, billAmount: null, publicKwh: 90 });
+  assert.equal(r.totalKwh, 815);
+  assert.equal(r.reference.source, 'estimated');
+  assert.equal(r.reference.total, 1862);
+  assert.deepEqual(r.rooms.map((x) => x.publicShare), [30, 30, 30]);
+  assert.equal(r.collected, 1862);
+});
+
+test('public kWh in custom mode is charged at the custom price', () => {
+  // $5 × (200+25, 250+25, 275+25) = 1125, 1375, 1500
+  const r = computeSplit({ ...base(), mode: 'custom', totalKwh: null, publicKwh: 75 });
+  assert.deepEqual(amounts(r), [1125, 1375, 1500]);
+});
+
+test('public kWh that does not add up with rooms to the bill total is an error', () => {
+  const r = computeSplit({ ...base(), publicKwh: 80 });
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.errors.map((e) => e.code), ['PUBLIC_MISMATCH']);
+  assert.match(r.errors[0].message, /各房 725 度 \+ 公共 80 度 = 805 度，與台電帳單總度數 800 度不符/);
+});
+
+test('invalid public kWh, and neither total nor public kWh, are errors', () => {
+  assert.deepEqual(computeSplit({ ...base(), publicKwh: -1 }).errors.map((e) => e.code), ['PUBLIC_KWH']);
+  assert.deepEqual(computeSplit({ ...base(), totalKwh: null }).errors.map((e) => e.code), ['TOTAL_KWH']);
+});

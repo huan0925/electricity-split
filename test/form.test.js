@@ -47,3 +47,16 @@ test('a comma in a price is rejected, not read as a thousands separator', () => 
   });
   assert.deepEqual(computeSplit(input).errors.map((e) => e.code), ['PRICE']);
 });
+
+test('blank total and public kWh become null; a typed public kWh is parsed', () => {
+  const raw = {
+    months: '2', season: 'nonSummer', totalKwh: '', publicKwh: '７５', billAmount: '', mode: 'taipower',
+    pricing: 'flat', flat: '', summer: '', nonSummer: '', rooms: [{ name: 'A', prev: '0', curr: '725' }],
+  };
+  const input = toInput(raw);
+  assert.equal(input.totalKwh, null);
+  assert.equal(input.publicKwh, 75);
+  assert.equal(toInput({ ...raw, publicKwh: ' ' }).publicKwh, null);
+  assert.ok(Number.isNaN(toInput({ ...raw, publicKwh: 'abc' }).publicKwh));
+  assert.equal(computeSplit(input).totalKwh, 800);
+});

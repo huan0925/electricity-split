@@ -44,11 +44,11 @@
           </label>
         </div>
         <div class="row">
-          <label>帳單總度數
-            <input name="totalKwh" inputmode="numeric" placeholder="例：800">
+          <label>帳單總度數 <span class="auto-tag" data-tag-for="totalKwh" hidden>自動</span>
+            <input name="totalKwh" inputmode="numeric" placeholder="例：800" data-auto>
           </label>
-          <label><span id="billAmountLabel">帳單金額 NT$（建議填）</span>
-            <input name="billAmount" inputmode="numeric" placeholder="空白則依費率估算">
+          <label><span id="billAmountLabel">帳單金額 NT$</span> <span class="auto-tag" data-tag-for="billAmount" hidden>自動</span>
+            <input name="billAmount" inputmode="numeric" placeholder="填總度數後自動帶入" data-auto>
           </label>
         </div>
         <p class="lead" id="billAmountHint"></p>
@@ -70,6 +70,10 @@
         <h2>3. 各房分表讀數與結果</h2>
         <div id="rooms"></div>
         <button type="button" id="addRoom" class="secondary">＋ 新增房間</button>
+        <label class="public">公共用電度數 <span class="auto-tag" data-tag-for="publicKwh" hidden>自動</span>
+          <input name="publicKwh" inputmode="numeric" placeholder="自動：總度數 − 各房度數" data-auto>
+        </label>
+        <p class="lead">樓梯、走廊、熱水器等公共用電由所有房間平分，併入各房應收金額。有公共電表可直接填；沒填帳單總度數時，會以「各房 + 公共」算出總度數。</p>
       </section>
     </form>
 

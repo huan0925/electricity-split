@@ -17,13 +17,16 @@ export function toInt(value) {
   return /^\d+$/.test(s) ? Number(s) : NaN;
 }
 
+/** Optional integer field: blank → null (derive or estimate it), otherwise toInt. */
+const optionalInt = (value) => (normaliseInt(value) === '' ? null : toInt(value));
+
 export function toInput(raw) {
-  const bill = normaliseInt(raw.billAmount);
   return {
     months: raw.months === '1' ? 1 : 2,
     season: raw.season === 'summer' ? 'summer' : 'nonSummer',
-    totalKwh: toInt(raw.totalKwh),
-    billAmount: bill === '' ? null : toInt(bill),
+    totalKwh: optionalInt(raw.totalKwh),
+    publicKwh: optionalInt(raw.publicKwh),
+    billAmount: optionalInt(raw.billAmount),
     mode: raw.mode === 'custom' ? 'custom' : 'taipower',
     custom: {
       pricing: raw.pricing === 'seasonal' ? 'seasonal' : 'flat',

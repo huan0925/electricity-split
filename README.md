@@ -13,6 +13,10 @@ then enter the room readings and read the result.
 - **Custom price mode**: one price all year, or separate summer and non-summer prices. The page
   compares that price with the bill's 當期每度平均電價 (the legal cap for leases signed on or after
   2024-07-15) and warns if the landlord would overcharge.
+- **Auto-fill**: enter the bill's total kWh and the bill amount fills in from the Taipower progressive
+  rates (summer / non-summer, monthly / bimonthly). Type over it when the real bill differs.
+- **Public electricity**: public kWh fills in as total − rooms, or enter it from a public meter (then the
+  total is rooms + public). It is split equally among the rooms and included in every room's amount.
 - Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
   the rates were verified.
 

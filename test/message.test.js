@@ -109,3 +109,17 @@ test('overcharge where rounding keeps the total at the bill never claims "多收
 test('message disclaimer matches the spec wording', () => {
   assert.match(formatLineMessage(computeSplit(input()), {}), /本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。/);
 });
+
+test('public kWh from a public meter: message names the meter and how the total was derived', () => {
+  const msg = formatLineMessage(computeSplit(input({ totalKwh: null, publicKwh: 75 })));
+  assert.match(msg, /^公共用電：75 度（公共電表；總度數 = 各房 725 \+ 公共 75 = 800 度），3 間平分，每間 25 度$/m);
+  assert.match(msg, /^【C】\$681$/m);
+  assert.match(msg, /^  \(275 \+ 25\) 度 × \$1,815 ÷ 800 度 = 680\.63 → \$681（尾差 \+1）$/m);
+  assert.match(msg, /^合計 \$1,815 ＝ 台電帳單 \$1,815 ✔$/m);
+});
+
+test('auto-filled (estimated) bill is labelled as an estimate in the message', () => {
+  const msg = formatLineMessage(computeSplit(input({ billAmount: null, season: 'summer' })));
+  assert.match(msg, /^台電帳單：800 度／約 \$2,030（依累進費率估算，雙月・夏月）$/m);
+  assert.match(msg, /^合計 \$2,030 ＝ 台電帳單 \$2,030 ✔$/m);
+});

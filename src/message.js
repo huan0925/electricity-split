@@ -25,6 +25,13 @@ const MONTHS_LABEL = { 1: '單月', 2: '雙月' };
 export const avgPriceText = (r) => fmtRatio(r.cap.num, r.cap.den, 4);
 export const publicShareText = (r) => fmtRatio(r.publicKwh, r.rooms.length, 2);
 
+/** "800 − 725 = 75 度" when derived from the bill; "75 度（公共電表）" when entered. */
+export function publicKwhText(r) {
+  if (r.publicSource === 'derived') return `${fmtInt(r.totalKwh)} − ${fmtInt(r.roomKwhSum)} = ${fmtInt(r.publicKwh)} 度`;
+  const total = r.totalSource === 'derived' ? `；總度數 = 各房 ${fmtInt(r.roomKwhSum)} + 公共 ${fmtInt(r.publicKwh)} = ${fmtInt(r.totalKwh)} 度` : '';
+  return `${fmtInt(r.publicKwh)} 度（公共電表${total}）`;
+}
+
 /** "(200 + 25) 度 × $1,815 ÷ 800 度 = 510.47 → $510（尾差 +1）" — same text on the page and in LINE. */
 export function roomFormulaText(r, room) {
   const rate = r.mode === 'custom'
@@ -72,7 +79,7 @@ export function formatLineMessage(r, { periodLabel = '' } = {}) {
     const kind = r.customPricing === 'seasonal' ? `${SEASON_SHORT[r.season]}價` : '全年同價';
     out.push(`每度收費：${fmtCents(r.priceCents)} 元（房東自訂，${kind}）`);
   }
-  out.push(`公共用電：${fmtInt(r.totalKwh)} − ${fmtInt(r.roomKwhSum)} = ${fmtInt(r.publicKwh)} 度，${n} 間平分，每間 ${publicShareText(r)} 度`);
+  out.push(`公共用電：${publicKwhText(r)}，${n} 間平分，每間 ${publicShareText(r)} 度`);
   out.push('');
 
   for (const room of r.rooms) {
