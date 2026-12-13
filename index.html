@@ -5,7 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>分表電費分攤計算｜台電累進電價・合法上限檢查</title>
   <meta name="description" content="房東免費工具：依台電帳單分攤各房電費、公共電平分、檢查每度電價是否超過合法上限，一鍵複製 LINE 訊息。">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261214-1">
+  <!-- Cache-busting: `npm run bump` rewrites every ?v= on each deploy; test/assets.test.js checks they agree. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "./src/calc.js": "./src/calc.js?v=20261214-1",
+      "./src/form.js": "./src/form.js?v=20261214-1",
+      "./src/message.js": "./src/message.js?v=20261214-1",
+      "./src/rates.js": "./src/rates.js?v=20261214-1",
+      "./src/share.js": "./src/share.js?v=20261214-1"
+    }
+  }
+  </script>
 </head>
 <body>
   <header>
@@ -24,6 +36,20 @@
           <span><strong>依台電帳單平均電價分攤</strong>（建議）<br><small>合法，且各房合計剛好等於帳單金額</small></span></label>
         <label class="choice"><input type="radio" name="mode" value="custom">
           <span><strong>房東自訂每度價格</strong><br><small>自動檢查是否超過合法上限</small></span></label>
+        <div id="customFields" class="subcard" hidden>
+          <h3>每度價格</h3>
+          <label class="choice"><input type="radio" name="pricing" value="flat" checked>
+            <span>全年同價<br><small>不分季別，不必選夏月／非夏月</small></span></label>
+          <label class="choice"><input type="radio" name="pricing" value="seasonal">
+            <span>夏月／非夏月不同價<br><small>下一步選本期季別，套用對應價格</small></span></label>
+          <div class="row" id="flatPrice">
+            <label>每度 NT$<input name="flat" inputmode="decimal" placeholder="例：5"></label>
+          </div>
+          <div class="row" id="seasonalPrice" hidden>
+            <label>夏月每度 NT$<input name="summer" inputmode="decimal" placeholder="例：5.5"></label>
+            <label>非夏月每度 NT$<input name="nonSummer" inputmode="decimal" placeholder="例：4.5"></label>
+          </div>
+        </div>
       </section>
 
       <section class="card" id="step2" hidden>
@@ -38,33 +64,28 @@
               <option value="1">單月</option>
             </select>
           </label>
-          <label>季別
+          <label id="seasonField">季別
             <select name="season">
               <option value="nonSummer">非夏月（10/1–5/31）</option>
               <option value="summer">夏月（6/1–9/30）</option>
             </select>
           </label>
         </div>
-        <div class="row">
+        <div class="row" id="kwhRow">
           <label>帳單總度數 <span class="auto-tag" data-tag-for="totalKwh" hidden>自動</span>
             <input name="totalKwh" inputmode="numeric" placeholder="例：800" data-auto>
           </label>
-          <label><span id="billAmountLabel">帳單金額 NT$</span> <span class="auto-tag" data-tag-for="billAmount" hidden>自動</span>
+          <label id="chargeField" hidden>本期應收總額 NT$ <span class="auto-tag" data-tag-for="chargeAmount" hidden>自動</span>
+            <input name="chargeAmount" readonly placeholder="填總度數與每度價格後自動算出" aria-describedby="chargeHint">
+          </label>
+          <label id="billAmountField"><span id="billAmountLabel">帳單金額 NT$</span> <span class="auto-tag" data-tag-for="billAmount" hidden>自動</span>
             <input name="billAmount" inputmode="numeric" placeholder="填總度數後自動帶入" data-auto>
           </label>
         </div>
+        <p class="lead" id="chargeHint" hidden>＝ 總度數 × 你設定的每度價格，各房合計剛好等於這個金額。</p>
         <p class="lead" id="billAmountHint"></p>
-        <div id="customFields" hidden>
-          <h3>每度收費</h3>
-          <label class="choice"><input type="radio" name="pricing" value="flat" checked> 全年同價</label>
-          <label class="choice"><input type="radio" name="pricing" value="seasonal"> 夏月／非夏月不同價</label>
-          <div class="row" id="flatPrice">
-            <label>每度 NT$<input name="flat" inputmode="decimal" placeholder="例：5"></label>
-          </div>
-          <div class="row" id="seasonalPrice" hidden>
-            <label>夏月每度 NT$<input name="summer" inputmode="decimal" placeholder="例：5.5"></label>
-            <label>非夏月每度 NT$<input name="nonSummer" inputmode="decimal" placeholder="例：4.5"></label>
-          </div>
+        <div id="capCheck" class="subcard" hidden>
+          <h3>合法上限檢查：台電帳單</h3>
         </div>
       </section>
 
@@ -89,6 +110,6 @@
     <p id="rateSource"></p>
   </footer>
 
-  <script type="module" src="src/app.js"></script>
+  <script type="module" src="src/app.js?v=20261214-1"></script>
 </body>
 </html>

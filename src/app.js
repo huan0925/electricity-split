@@ -3,7 +3,7 @@ import { computeSplit, autoFill, MAX_ROOMS, defaultRoomName } from './calc.js';
 import { toInput, toInt } from './form.js';
 import {
   formatLineMessage, fmtInt, fmtMoney, fmtCents,
-  avgPriceText, publicKwhText, publicShareText, roomFormulaText, readingsText, reconcileText, complianceText,
+  avgPriceText, publicKwhText, publicShareText, roomFormulaText, readingsText, reconcileText, complianceText, chargeText,
 } from './message.js';
 import { RATES, seasonForMonth } from './rates.js';
 import {
@@ -61,7 +61,8 @@ function readRaw() {
   };
 }
 
-// Step 2 copy per billing method; the bill amount means something different in each.
+// Step 2 copy per billing method. Taipower: the bill amount is what the rooms split. Custom: the rooms
+// split total kWh × own price (charge field), and the Taipower bill sits apart, only for the cap check.
 const STEP2 = {
   taipower: {
     title: '2. 台電帳單',
@@ -69,9 +70,9 @@ const STEP2 = {
     billHint: '填總度數後，金額依台電累進費率（季別、單／雙月）自動帶入；實際帳單金額不同時直接改成帳單上的數字。各房依「帳單金額 ÷ 總度數」的每度平均電價分攤。',
   },
   custom: {
-    title: '2. 台電帳單與自訂價格',
-    billLabel: '帳單金額 NT$（用來檢查上限）',
-    billHint: '填總度數後，金額依台電累進費率自動帶入，實際帳單不同時請修改。「帳單金額 ÷ 總度數」是合法每度上限，用來檢查你的自訂價格。',
+    title: '2. 用電度數與應收總額',
+    billLabel: '台電帳單金額 NT$（只用來檢查上限）',
+    billHint: '不影響各房收費。「台電帳單金額 ÷ 總度數」是合法每度上限，用來檢查你的每度價格。填總度數後依台電累進費率自動估算，請改成帳單上的實際金額。',
   },
 };
 
@@ -83,7 +84,19 @@ function syncVisibility(raw) {
     document.getElementById('billAmountLabel').textContent = copy.billLabel;
     document.getElementById('billAmountHint').textContent = copy.billHint;
   }
-  document.getElementById('customFields').hidden = raw.mode !== 'custom';
+  const custom = raw.mode === 'custom';
+  document.getElementById('customFields').hidden = !custom;
+  // The season only matters for Taipower rates or a seasonal custom price; a year-round price hides it.
+  document.getElementById('seasonField').hidden = custom && raw.pricing !== 'seasonal';
+  document.getElementById('chargeField').hidden = !custom;
+  document.getElementById('chargeHint').hidden = !custom;
+  document.getElementById('capCheck').hidden = !custom;
+  // Custom mode moves the Taipower bill out of the kWh row into its own cap-check block.
+  const billField = document.getElementById('billAmountField');
+  const billHint = document.getElementById('billAmountHint');
+  if (custom && billField.parentElement.id !== 'capCheck') document.getElementById('capCheck').append(billField, billHint);
+  if (!custom && billField.parentElement.id !== 'kwhRow') document.getElementById('kwhRow').append(billField);
+  if (!custom) document.getElementById('kwhRow').after(billHint);
   document.getElementById('flatPrice').hidden = raw.pricing === 'seasonal';
   document.getElementById('seasonalPrice').hidden = raw.pricing !== 'seasonal';
   document.getElementById('addRoom').disabled = roomsEl.children.length >= MAX_ROOMS;
@@ -108,6 +121,10 @@ function syncAutoFields(raw) {
     el.classList.toggle('auto', isAuto);
     form.querySelector(`[data-tag-for="${name}"]`).hidden = !isAuto;
   }
+  const charge = field('chargeAmount'); // read-only: always total kWh × price, never typed
+  charge.value = auto.chargeAmount === null ? '' : String(auto.chargeAmount);
+  charge.classList.toggle('auto', charge.value !== '');
+  form.querySelector('[data-tag-for="chargeAmount"]').hidden = charge.value === '';
 }
 
 function isEmpty(raw) {
@@ -128,7 +145,9 @@ function renderTiers(r) {
         h('tr', { class: 'total-row' }, h('td', {}, '合計（四捨五入）'), h('td', {}, fmtInt(r.totalKwh)), h('td', {}), h('td', {}, fmtMoney(p.total))),
       ),
     ),
-    h('p', { class: 'lead' }, `夏月／非夏月跨期帳單台電會依天數分算，此試算以所選季別計；分攤一律以上方帳單金額為準。`),
+    h('p', { class: 'lead' }, r.mode === 'custom'
+      ? '此試算只用來估計台電帳單；合法上限以上方台電帳單金額為準，各房收費依你的每度價格。'
+      : '夏月／非夏月跨期帳單台電會依天數分算，此試算以所選季別計；分攤一律以上方帳單金額為準。'),
   );
 }
 
@@ -153,15 +172,20 @@ function renderResult(raw) {
       : h('div', { class: 'banner ok' }, text));
   }
 
+  const custom = r.mode === 'custom';
+  const referenceLabel = r.reference.source === 'bill' ? '台電帳單金額' : custom ? '台電帳單金額（累進費率估算）' : '帳單金額（累進費率估算）';
   resultsEl.append(h('dl', { class: 'summary' },
     h('dt', {}, '台電帳單'), h('dd', {}, `${fmtInt(r.totalKwh)} 度`),
-    h('dt', {}, r.reference.source === 'bill' ? '台電帳單金額' : '帳單金額（累進費率估算）'), h('dd', {}, fmtMoney(r.reference.total)),
+    custom && [h('dt', {}, '本期應收總額'), h('dd', {}, chargeText(r))],
+    h('dt', {}, custom ? `${referenceLabel}（檢查上限用）` : referenceLabel), h('dd', {}, fmtMoney(r.reference.total)),
     h('dt', {}, '當期每度平均電價'), h('dd', {}, `${avgPriceText(r)} 元`),
     h('dt', {}, '合法每度上限（取到分）'), h('dd', {}, `${fmtCents(r.cap.maxLegalCents)} 元`),
     h('dt', {}, '公共用電'), h('dd', {}, `${publicKwhText(r)}，${r.rooms.length} 間平分，每間 ${publicShareText(r)} 度`),
   ));
   if (r.reference.source === 'estimated') {
-    resultsEl.append(h('p', { class: 'lead' }, '帳單金額是依台電累進費率自動帶入的估算值；與實際帳單不同時，請在上方改成帳單金額。'));
+    resultsEl.append(h('p', { class: 'lead' }, custom
+      ? '台電帳單金額是依累進費率自動帶入的估算值，合法上限以實際帳單為準；請在上方改成帳單金額。'
+      : '帳單金額是依台電累進費率自動帶入的估算值；與實際帳單不同時，請在上方改成帳單金額。'));
   }
 
   resultsEl.append(h('table', {},

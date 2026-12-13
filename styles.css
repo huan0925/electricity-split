@@ -54,3 +54,4 @@ input.auto { background: #f2fbf5; color: var(--ok); }
 .amount strong { font-size: 1.8rem; color: var(--accent-dark); }
 .room-lines { padding-left: 1.1em; font-size: .9rem; }
 .room-lines li { margin: 2px 0; }
+.subcard { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 4px; }

@@ -60,17 +60,52 @@ test('step 2 for Taipower shows only bill inputs, no custom price fields', () =>
   assert.match(results(), /即時顯示/);
 });
 
-test('step 2 for custom price adds price inputs and relabels the bill amount as the cap check', () => {
+test('custom price: the year-round vs seasonal choice sits in step 1 with the billing method', () => {
   choose('mode', 'custom');
   assert.ok(shown('#customFields'));
+  assert.equal($('#customFields').closest('section').id, 'step1');
+  assert.equal($('[name="pricing"]').closest('section').id, 'step1');
+  assert.equal($('[name="pricing"]:checked').value, 'flat');
   assert.ok(shown('#flatPrice'));
   assert.equal(shown('#seasonalPrice'), false);
-  assert.equal($('#step2Title').textContent, '2. 台電帳單與自訂價格');
-  assert.match($('#billAmountLabel').textContent, /檢查上限/);
-  assert.match($('#billAmountHint').textContent, /合法每度上限/);
+});
+
+test('season picker shows only for seasonal custom prices (and always in Taipower mode)', () => {
+  assert.equal(shown('#seasonField'), false); // custom + year-round
+  choose('pricing', 'seasonal');
+  assert.ok(shown('#seasonField'));
+  assert.ok(shown('#seasonalPrice'));
+  choose('pricing', 'flat');
+  assert.equal(shown('#seasonField'), false);
+  choose('mode', 'taipower');
+  assert.ok(shown('#seasonField'));
+  choose('mode', 'custom');
+});
+
+test('custom step 2: charge total in the kWh row, Taipower bill in its own labelled cap-check block', () => {
+  assert.equal($('#step2Title').textContent, '2. 用電度數與應收總額');
+  assert.ok(shown('#chargeField'));
+  assert.ok($('[name="chargeAmount"]').readOnly);
+  assert.equal($('[name="chargeAmount"]').closest('.row').id, 'kwhRow');
+  assert.ok(shown('#capCheck'));
+  assert.equal($('[name="billAmount"]').closest('#capCheck'), $('#capCheck'));
+  assert.equal($('#billAmountHint').parentElement.id, 'capCheck');
+  assert.match($('#capCheck h3').textContent, /合法上限檢查：台電帳單/);
+  assert.match($('#billAmountLabel').textContent, /台電帳單金額 NT\$（只用來檢查上限）/);
+  assert.match($('#billAmountHint').textContent, /不影響各房收費/);
+});
+
+test('Taipower step 2 is unchanged: bill amount back beside total kWh, no charge field or cap block', () => {
   choose('mode', 'taipower');
   assert.equal(shown('#customFields'), false);
+  assert.equal(shown('#chargeField'), false);
+  assert.equal(shown('#capCheck'), false);
   assert.equal($('#step2Title').textContent, '2. 台電帳單');
+  assert.equal($('#billAmountLabel').textContent, '帳單金額 NT$');
+  const row = $('#kwhRow');
+  assert.deepEqual([...row.querySelectorAll('input')].map((i) => i.name), ['totalKwh', 'chargeAmount', 'billAmount']);
+  assert.equal(row.nextElementSibling, $('#billAmountHint')); // right under the row, as before
+  assert.match($('#billAmountHint').textContent, /每度平均電價分攤/);
 });
 
 test('Taipower mode end to end: reconciles to the bill and builds the LINE message', async () => {
@@ -189,14 +224,37 @@ test('custom year-round overcharge shows the warning numbers', () => {
   choose('mode', 'custom');
   assert.equal($('#customFields').hidden, false);
   type($('[name="flat"]'), '5');
+  // 800 kWh × $5 = $4,000 is what the rooms pay; the $1,815 Taipower bill is only the cap
+  assert.equal($('[name="chargeAmount"]').value, '4000');
+  assert.equal($('[data-tag-for="chargeAmount"]').hidden, false);
+  assert.equal($('[name="billAmount"]').value, '1815');
+  assert.match(results(), /本期應收總額800 度 × 5 元 = \$4,000/);
+  assert.match(results(), /台電帳單金額（檢查上限用）\$1,815/);
+  assert.match(results(), /合計 \$4,000 ＝ 800 度 × 5 元 = \$4,000 ✔（台電帳單 \$1,815，差額 \+\$2,185）/);
+  assert.match($('#lineAll').value, /^應收總額：800 度 × 5 元 = \$4,000$/m);
   const warn = $('.banner.warn');
   assert.ok(warn, 'warning banner shown');
   assert.match(warn.textContent, /每度 5 元高於台電當期每度平均電價 2\.2688 元（每度多收 2\.7313 元），本期合計比帳單多收 \$2,185/);
   assert.match(warn.textContent, /每度最高可收 2\.26 元/);
 });
 
+test('custom mode: the Taipower bill changes only the cap check, never what rooms pay', () => {
+  const bill = $('[name="billAmount"]');
+  type(bill, '4000'); // cap 4000 / 800 = 5 → $5 is now allowed
+  assert.equal($('.banner.warn'), null);
+  assert.match($('.banner.ok').textContent, /✔ 每度 5 元 ≤ 台電當期每度平均電價 5 元/);
+  assert.match($('#lineAll').value, /【A】\$1,125/);
+  assert.equal($('[name="chargeAmount"]').value, '4000');
+  type(bill, ''); // back to the estimate
+  assert.equal(bill.value, '1815');
+  assert.match($('#lineAll').value, /台電帳單：800 度／約 \$1,815（依累進費率估算，雙月・非夏月）/);
+  type(bill, '1815');
+  assert.match($('#lineAll').value, /^台電帳單：800 度／\$1,815（雙月）$/m); // year-round: no season claimed
+});
+
 test('custom price at the legal max shows compliance instead', () => {
   type($('[name="flat"]'), '2.26');
+  assert.equal($('[name="chargeAmount"]').value, '1808'); // 800 × 2.26
   assert.equal($('.banner.warn'), null);
   assert.match($('.banner.ok').textContent, /✔ 每度 2\.26 元 ≤ 台電當期每度平均電價 2\.2688 元/);
 });
@@ -216,9 +274,18 @@ test('seasonal pricing toggles inputs and uses the season price', () => {
   choose('pricing', 'seasonal');
   assert.equal($('#seasonalPrice').hidden, false);
   assert.equal($('#flatPrice').hidden, true);
+  assert.equal($('[name="chargeAmount"]').value, ''); // no seasonal prices yet
   type($('[name="summer"]'), '5.5');
   type($('[name="nonSummer"]'), '2');
   assert.match($('#lineAll').value, /每度收費：2 元（房東自訂，非夏月價）/);
+  assert.equal($('[name="chargeAmount"]').value, '1600'); // 800 × 2
+  const season = $('[name="season"]');
+  season.value = 'summer';
+  season.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal($('[name="chargeAmount"]').value, '4400'); // 800 × 5.5
+  assert.match($('#lineAll').value, /每度收費：5\.5 元（房東自訂，夏月價）/);
+  season.value = 'nonSummer';
+  season.dispatchEvent(new window.Event('change', { bubbles: true }));
 });
 
 test('invalid readings show an error, not a result', () => {

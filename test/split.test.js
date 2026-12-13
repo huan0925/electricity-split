@@ -103,14 +103,33 @@ test('custom year-round price under the cap: amounts, totals, no warning', () =>
   assert.equal(r.compliance.overcharge, false);
 });
 
-test('custom year-round price with fractional public share rounds half-up per room', () => {
+test('custom price: rooms add up exactly to total kWh × price (largest remainder)', () => {
   const input = { ...base(), mode: 'custom', custom: { pricing: 'flat', flat: '2.2' } };
   input.rooms = base().rooms;
   input.rooms[2].curr = 280; // public 70 → 23.333 each
-  // A 223.333×2.2=491.33→491, B 273.333×2.2=601.33→601, C 303.333×2.2=667.33→667
+  // charge = 800 × 2.2 = 1760. raw A 223.333×2.2=491.33, B 601.33, C 667.33 → floors 1759,
+  // 1 left, equal remainders → earlier room A: 492, 601, 667
   const r = computeSplit(input);
-  assert.deepEqual(amounts(r), [491, 601, 667]);
-  assert.equal(r.collected, 1759);
+  assert.deepEqual(r.charge, { total: 1760, source: 'price' });
+  assert.deepEqual(amounts(r), [492, 601, 667]);
+  assert.deepEqual(r.rooms.map((x) => x.adjustment), [1, 0, 0]);
+  assert.equal(r.collected, 1760);
+  assert.equal(r.reference.total, 1815); // the Taipower bill stays the cap reference only
+});
+
+test('custom charge total rounds half-up: 333 kWh × 2.25 = 749.25 → $749; × 2.26 = 752.58 → $753', () => {
+  const rooms = [{ name: 'A', prev: 0, curr: 111 }, { name: 'B', prev: 0, curr: 111 }, { name: 'C', prev: 0, curr: 111 }];
+  const at = (flat) => computeSplit({ ...base(), totalKwh: 333, billAmount: 800, mode: 'custom', custom: { pricing: 'flat', flat }, rooms });
+  // 111 × 2.25 = 249.75 each → floors 747, 2 left → A, B: 250, 250, 249
+  assert.equal(at('2.25').charge.total, 749);
+  assert.deepEqual(amounts(at('2.25')), [250, 250, 249]);
+  // 111 × 2.26 = 250.86 each → floors 750, 3 left → all +1
+  assert.equal(at('2.26').charge.total, 753);
+  assert.deepEqual(amounts(at('2.26')), [251, 251, 251]);
+});
+
+test('Taipower mode charge is the bill itself', () => {
+  assert.deepEqual(computeSplit(base()).charge, { total: 1815, source: 'bill' });
 });
 
 test('custom price above the cap: overcharge warning numbers', () => {
@@ -141,10 +160,11 @@ test('price equal to the cap is allowed; one cent above warns', () => {
 test('custom seasonal prices: season picks the price', () => {
   const custom = { pricing: 'seasonal', summer: '5.5', nonSummer: '4' };
   const summer = computeSplit({ ...base(), season: 'summer', mode: 'custom', custom });
-  // 225×5.5=1237.5→1238, 275×5.5=1512.5→1513, 300×5.5=1650 → 4401
+  // charge 800×5.5 = 4400. 225×5.5=1237.5, 275×5.5=1512.5, 300×5.5=1650 → floors 4399, 1 left,
+  // tie A/B at .5 → A: 1238, 1512, 1650 (half-up per room would have collected 4401)
   assert.equal(summer.priceCents, 550);
-  assert.deepEqual(amounts(summer), [1238, 1513, 1650]);
-  assert.equal(summer.collected, 4401);
+  assert.deepEqual(amounts(summer), [1238, 1512, 1650]);
+  assert.equal(summer.collected, 4400);
   const winter = computeSplit({ ...base(), mode: 'custom', custom });
   assert.equal(winter.priceCents, 400);
   assert.deepEqual(amounts(winter), [900, 1100, 1200]);

@@ -51,7 +51,27 @@ export function autoFill(input) {
   }
   const billAmount = totalKwh === null ? null
     : progressiveCharge({ kwh: totalKwh, season: input.season, months: input.months }).total;
-  return { totalKwh, publicKwh, billAmount };
+  const priceCents = input.mode === 'custom' && input.custom ? customPriceCents(input.custom, input.season) : null;
+  const chargeAmount = totalKwh === null || !(priceCents > 0) ? null : chargeTotal(totalKwh, priceCents);
+  return { totalKwh, publicKwh, billAmount, chargeAmount };
+}
+
+/** Custom mode: what the landlord collects in total = total kWh × own price, rounded half-up to NT$1. */
+export const chargeTotal = (totalKwh, priceCents) => roundHalfUp(totalKwh * priceCents, 100);
+
+/**
+ * Shares num_i / den, floored, with leftover NT$1 units handed to the largest remainders (ties → earlier
+ * room), so the amounts add up to exactly `total`. Each share moves by at most +1 from its floor.
+ */
+function largestRemainder(nums, den, total) {
+  const shares = nums.map((num, i) => ({
+    i, raw: num / den, rawNum: num, rawDen: den, amount: Math.floor(num / den), rem: num % den, adjustment: 0,
+  }));
+  let leftover = total - shares.reduce((s, x) => s + x.amount, 0);
+  [...shares].sort((a, b) => b.rem - a.rem || a.i - b.i).forEach((x) => {
+    if (leftover > 0) { x.amount += 1; x.adjustment = 1; leftover -= 1; }
+  });
+  return shares.map(({ raw, rawNum, rawDen, amount, adjustment }) => ({ raw, rawNum, rawDen, amount, adjustment }));
 }
 
 /** Validates and resolves totalKwh / publicKwh (one may be derived from the other). */
@@ -140,30 +160,15 @@ export function computeSplit(input) {
   const weights = roomKwh.map((k) => k * n + publicKwh);
   const weightSum = totalKwh * n;
 
-  let rooms;
-  let priceCents = null;
-  if (mode === 'custom') {
-    priceCents = customPriceCents(input.custom, season);
-    rooms = weights.map((w) => {
-      const num = w * priceCents;
-      const den = n * 100;
-      return { raw: num / den, rawNum: num, rawDen: den, amount: roundHalfUp(num, den), adjustment: 0 };
-    });
-  } else {
-    // Largest remainder: floor each share, hand leftover NT$1 units to the biggest remainders.
-    const shares = weights.map((w, i) => {
-      const num = reference.total * w;
-      return {
-        i, raw: num / weightSum, rawNum: num, rawDen: weightSum,
-        amount: Math.floor(num / weightSum), rem: num % weightSum, adjustment: 0,
-      };
-    });
-    let leftover = reference.total - shares.reduce((s, x) => s + x.amount, 0);
-    [...shares].sort((a, b) => b.rem - a.rem || a.i - b.i).forEach((x) => {
-      if (leftover > 0) { x.amount += 1; x.adjustment = 1; leftover -= 1; }
-    });
-    rooms = shares.map(({ raw, rawNum, rawDen, amount, adjustment }) => ({ raw, rawNum, rawDen, amount, adjustment }));
-  }
+  // Taipower: split the bill at its average price. Custom: split total kWh × own price; the Taipower
+  // bill (reference) is then only the legal-cap check. Either way rooms add up exactly to `charge`.
+  const priceCents = mode === 'custom' ? customPriceCents(input.custom, season) : null;
+  const charge = mode === 'custom'
+    ? { total: chargeTotal(totalKwh, priceCents), source: 'price' }
+    : { ...reference };
+  let rooms = mode === 'custom'
+    ? largestRemainder(weights.map((w) => w * priceCents), n * 100, charge.total)
+    : largestRemainder(weights.map((w) => reference.total * w), weightSum, charge.total);
 
   rooms = rooms.map((r, i) => ({
     name: input.rooms[i].name || defaultRoomName(i),
@@ -206,6 +211,7 @@ export function computeSplit(input) {
     publicSource,
     progressive,
     reference,
+    charge,
     billDiff: billAmount === null ? null : billAmount - progressive.total,
     cap,
     priceCents,

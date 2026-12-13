@@ -1,9 +1,9 @@
 // Per-room sharing: one room's bill as a LINE message and as a link that carries the bill in the URL
 // fragment (after #), so a tenant sees only their own bill and nothing is stored or sent to a server.
-import { MAX_ROOMS, roundHalfUp } from './calc.js';
+import { MAX_ROOMS } from './calc.js';
 import {
-  fmtInt, fmtMoney, fmtCents, publicShareText, roomFormulaText, readingsText,
-  billLineText, avgLineText, complianceText, DISCLAIMER,
+  fmtInt, fmtMoney, publicShareText, roomFormulaText, readingsText,
+  billLineText, avgLineText, priceLineText, complianceText, DISCLAIMER,
 } from './message.js';
 
 const VERSION = '1';
@@ -21,6 +21,7 @@ export function roomShareData(r, index, { periodLabel = '' } = {}) {
     tb: r.reference.total, est: r.reference.source === 'estimated' ? 1 : 0,
     mo: r.months, se: r.season === 'summer' ? 's' : 'n',
     m: r.mode === 'custom' ? 'c' : 't', pc: r.mode === 'custom' ? r.priceCents : 0,
+    cp: r.customPricing === 'seasonal' ? 's' : 'f',
     a: room.amount,
   };
 }
@@ -64,18 +65,13 @@ export function decodeShare(hash) {
   if (kwh + pk > tk) return bad;
   if (mode === 'custom' && pc < 1) return bad;
 
-  // Same weights as computeSplit: effective kWh × rooms = own × rooms + public.
+  // Same weights as computeSplit: effective kWh × rooms = own × rooms + public. Both modes use the
+  // largest-remainder split, so the amount is its share floored, or that +1.
   const weight = kwh * rc + pk;
-  let rawNum; let rawDen; let adjustment = 0;
-  if (mode === 'custom') {
-    rawNum = weight * pc; rawDen = rc * 100;
-    if (a !== roundHalfUp(rawNum, rawDen)) return bad;
-  } else {
-    rawNum = tb * weight; rawDen = tk * rc;
-    const floor = Math.floor(rawNum / rawDen);
-    if (a !== floor && a !== floor + 1) return bad;
-    adjustment = a - floor;
-  }
+  const [rawNum, rawDen] = mode === 'custom' ? [weight * pc, rc * 100] : [tb * weight, tk * rc];
+  const floor = Math.floor(rawNum / rawDen);
+  if (a !== floor && a !== floor + 1) return bad;
+  const adjustment = a - floor;
 
   const excessNum = mode === 'custom' ? pc * tk - tb * 100 : 0;
   return {
@@ -85,6 +81,8 @@ export function decodeShare(hash) {
     totalKwh: tk, publicKwh: pk, publicSource: params.get('pm') === '1' ? 'meter' : 'derived', roomCount: rc,
     reference: { total: tb, source: params.get('est') === '1' ? 'estimated' : 'bill' },
     priceCents: mode === 'custom' ? pc : null,
+    // Links made before `cp` existed always showed the season, as seasonal pricing does.
+    customPricing: mode === 'custom' ? (params.get('cp') === 'f' ? 'flat' : 'seasonal') : null,
     cap: { num: tb, den: tk, maxLegalCents: Math.floor((tb * 100) / tk) },
     compliance: mode === 'custom'
       ? { overcharge: excessNum > 0, excessNum: Math.max(excessNum, 0), excessDen: 100 * tk }
@@ -109,7 +107,7 @@ export function roomDetailLines(v) {
     avgLineText(v),
   ];
   if (v.mode === 'custom') {
-    lines.push(`每度收費：${fmtCents(v.priceCents)} 元（房東自訂）`);
+    lines.push(priceLineText(v));
     lines.push(complianceText(v, { withTotal: false }));
   } else {
     lines.push('收費方式：依台電帳單每度平均電價分攤，未加價。');

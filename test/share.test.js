@@ -51,10 +51,38 @@ test('public meter wording and custom price cap check are kept per room', () => 
   const msg = formatRoomMessage(roomView(r, 0));
   assert.match(msg, /公共用電：75 度（公共電表），3 間平分，每間 25 度/);
   assert.match(msg, /台電帳單：800 度／約 \$1,815（依累進費率估算/);
-  assert.match(msg, /每度收費：3 元（房東自訂）/);
+  assert.match(msg, /每度收費：3 元（房東自訂，全年同價）/);
   assert.match(msg, /⚠ 每度 3 元高於台電當期每度平均電價 2\.2688 元/);
   assert.doesNotMatch(msg, /本期合計/); // group total belongs to the landlord, not one tenant
   assert.match(msg, /\(200 \+ 25\) 度 × 3 元 = 675 → \$675/);
+});
+
+test('custom links round-trip the largest-remainder +1 and the pricing kind', () => {
+  // charge 800 × 2.2 = 1760; C 280 → public 70: A 491.33 → $492 (尾差 +1), B $601, C $667
+  const rooms = input().rooms.map((x) => ({ ...x }));
+  rooms[2].curr = 280;
+  const r = computeSplit(input({ rooms, mode: 'custom', custom: { pricing: 'flat', flat: '2.2' } }));
+  const a = roomView(r, 0);
+  assert.equal(a.ok, true);
+  assert.equal(a.room.amount, 492);
+  assert.equal(a.room.adjustment, 1);
+  assert.equal(a.customPricing, 'flat');
+  const msg = formatRoomMessage(a);
+  assert.match(msg, /^台電帳單：800 度／\$1,815（雙月）$/m);
+  assert.match(msg, /= 491\.33 → \$492（尾差 \+1）/);
+
+  const seasonal = computeSplit(input({ mode: 'custom', custom: { pricing: 'seasonal', summer: '5', nonSummer: '2' } }));
+  const seasonalMsg = formatRoomMessage(roomView(seasonal, 0));
+  assert.match(seasonalMsg, /^每度收費：2 元（房東自訂，非夏月價）$/m);
+  assert.match(seasonalMsg, /^台電帳單：800 度／\$1,815（雙月・非夏月）$/m);
+
+  // A custom link from before `cp` existed still opens and keeps showing the season.
+  const old = new URLSearchParams(encodeShare(roomShareData(r, 0)));
+  old.delete('cp');
+  assert.match(formatRoomMessage(decodeShare(`#${old}`)), /（雙月・非夏月）/);
+  // Two above the floor is still a forgery.
+  old.set('a', '493');
+  assert.equal(decodeShare(`#${old}`).ok, false);
 });
 
 test('fractional public share and URL-unsafe names survive encoding', () => {

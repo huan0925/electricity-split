@@ -45,10 +45,12 @@ test('custom year-round compliant message', () => {
   const lines = msg.split('\n');
   assert.equal(lines[0], '⚡ 電費分攤');
   for (const l of [
+    '台電帳單：800 度／$1,815（雙月）', // year-round price: no season was picked, none is claimed
     '每度收費：2.2 元（房東自訂，全年同價）',
+    '應收總額：800 度 × 2.2 元 = $1,760',
     '【A】$495',
     '  (200 + 25) 度 × 2.2 元 = 495 → $495',
-    '合計 $1,760（台電帳單 $1,815，差額 −$55）',
+    '合計 $1,760 ＝ 800 度 × 2.2 元 = $1,760 ✔（台電帳單 $1,815，差額 −$55）',
     '✔ 每度 2.2 元 ≤ 台電當期每度平均電價 2.2688 元',
   ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${msg}`);
 });
@@ -57,7 +59,8 @@ test('custom overcharge message carries the warning numbers', () => {
   const msg = formatLineMessage(computeSplit(input({ mode: 'custom', custom: { pricing: 'flat', flat: '5' } })), {});
   const lines = msg.split('\n');
   for (const l of [
-    '合計 $4,000（台電帳單 $1,815，差額 +$2,185）',
+    '應收總額：800 度 × 5 元 = $4,000',
+    '合計 $4,000 ＝ 800 度 × 5 元 = $4,000 ✔（台電帳單 $1,815，差額 +$2,185）',
     '⚠ 每度 5 元高於台電當期每度平均電價 2.2688 元（每度多收 2.7313 元），本期合計比帳單多收 $2,185。113年7月15日起簽訂之租約，每度最高可收 2.26 元。',
   ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${msg}`);
 });
@@ -80,7 +83,10 @@ test('seasonal price label, estimated bill, fractional public share', () => {
     '台電帳單：800 度／約 $3,067（依累進費率估算，單月・夏月）',
     '每度收費：5.5 元（房東自訂，夏月價）',
     '公共用電：800 − 730 = 70 度，3 間平分，每間 23.33 度',
-    '  (200 + 23.33) 度 × 5.5 元 = 1,228.33 → $1,228',
+    // 800 × 5.5 = $4,400; raw 1,228.33 / 1,503.33 / 1,668.33 floor to 4,399, the tie gives +1 to A
+    '應收總額：800 度 × 5.5 元 = $4,400',
+    '  (200 + 23.33) 度 × 5.5 元 = 1,228.33 → $1,229（尾差 +1）',
+    '合計 $4,400 ＝ 800 度 × 5.5 元 = $4,400 ✔（台電帳單估算 $3,067，差額 +$1,333）',
   ]) assert.ok(lines.includes(l), `missing line: ${l}\n---\n${lines.join('\n')}`);
 });
 

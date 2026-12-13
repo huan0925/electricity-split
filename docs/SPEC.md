@@ -12,20 +12,22 @@ reconciled to the bill, ready to paste into LINE. Not a rent system.
 |---|---|
 | Period label | Free text, e.g. `115年10–11月`. Optional. |
 | Billing months | 1 or 2 (default 2). |
-| Season | `summer` / `nonSummer` (default: nonSummer for Oct–May, summer for Jun–Sep, based on today). |
+| Season | `summer` / `nonSummer` (default: nonSummer for Oct–May, summer for Jun–Sep, based on today). Shown for `taipower` and for `seasonal` custom pricing; hidden for `flat` custom pricing (it then only drives the Taipower-bill estimate, and messages do not name a season for an entered bill). |
 | Bill total kWh | Integer ≥ 1. Auto-filled as Σ room kWh + public kWh when only public kWh is entered. |
-| Actual bill amount (NT$) | Integer ≥ 0. Auto-filled with the progressive charge for total kWh × season × billing months; the user can type over it when the real bill differs (clearing it returns to auto). |
+| Actual (Taipower) bill amount (NT$) | Integer ≥ 0. In `custom` mode it is used only for the legal-cap check, in its own labelled block. Auto-filled with the progressive charge for total kWh × season × billing months; the user can type over it when the real bill differs (clearing it returns to auto). |
 | Rooms (1–10) | name, previous reading, current reading (integers, current ≥ previous). |
 | Public kWh | Integer ≥ 0, optional (e.g. a public sub-meter). Auto-filled as total kWh − Σ room kWh. |
 | Mode | `taipower` or `custom`. Chosen first (step 1); no default. |
-| Custom pricing | `flat` (default) price, or `seasonal` summer + non-summer prices. Price > 0 with at most 2 decimals. |
+| Custom pricing | `flat` (default, year-round) price, or `seasonal` summer + non-summer prices. Chosen in step 1 with the method. Price > 0 with at most 2 decimals. |
+| Charge amount (custom) | Read-only, auto: `round_half_up(totalKwh × price)`: what the rooms add up to. |
 
 ## Flow
 1. **Choose billing method**: Taipower average price (recommended) or landlord custom per-kWh price.
+   For `custom`, the same step asks year-round vs summer/non-summer prices and takes the price(s).
    Steps 2–3 and the result stay hidden until a method is chosen.
-2. **Method inputs**: bill fields (period, months, season, total kWh, bill amount) for both methods; the
-   custom price fields (flat / seasonal) only for `custom`. The bill-amount label and hint change to
-   say what the amount is used for: the split basis (`taipower`) or the legal-cap check (`custom`).
+2. **Method inputs**: `taipower`: period, months, season, total kWh, bill amount (the split basis).
+   `custom`: period, months, season (seasonal pricing only), total kWh, the read-only charge amount, then a
+   separate 「合法上限檢查：台電帳單」 block holding the Taipower bill amount (cap check only).
 3. **Rooms and result**: room readings, then the live result and LINE message.
 
 Switching method keeps every value entered. A fixed flat amount per room is not supported.
@@ -42,8 +44,9 @@ Switching method keeps every value entered. A fixed flat amount per room is not 
 ## Modes
 - **Taipower mode**: `raw_i = referenceTotal × effectiveKwh_i / totalKwh`. Floor each, then give +1
   to the largest fractional remainders (ties: earlier room first) until Σ = reference total. Exact integer math.
-- **Custom mode**: `price` = flat, or seasonal price for the season. `amount_i = round_half_up(effectiveKwh_i × price)`.
-  Collected total = Σ amount_i. Compare with reference total and cap:
+- **Custom mode**: `price` = flat, or seasonal price for the season. `charge = round_half_up(totalKwh × price)`;
+  `raw_i = effectiveKwh_i × price`, split by the same largest-remainder rule so Σ amount_i = charge exactly.
+  Compare with reference total (the Taipower bill) and cap:
   - `overcharge = price > cap` (exact: `priceCents × totalKwh > referenceTotal × 100`) → warning with
     per-kWh excess, collected − reference total, and max legal price.
   - Not overcharged → compliance line.

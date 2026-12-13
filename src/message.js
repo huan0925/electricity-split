@@ -45,7 +45,16 @@ export function readingsText(room) {
   return `電表 ${fmtInt(room.prev)} → ${fmtInt(room.curr)}，自用 ${fmtInt(room.kwh)} 度`;
 }
 
+/** Custom mode: "800 度 × 5 元 = $4,000" — the amount the rooms add up to. */
+export const chargeText = (r) => `${fmtInt(r.totalKwh)} 度 × ${fmtCents(r.priceCents)} 元 = ${fmtMoney(r.charge.total)}`;
+
+const referenceName = (r) => (r.reference.source === 'bill' ? '台電帳單' : '台電帳單估算');
+
 export function reconcileText(r) {
+  if (r.mode === 'custom') {
+    const vs = `${referenceName(r)} ${fmtMoney(r.reference.total)}，差額 ${signedMoney(r.collectedMinusReference)}`;
+    return `合計 ${fmtMoney(r.collected)} ＝ ${chargeText(r)} ✔（${vs}）`;
+  }
   return r.collectedMinusReference === 0
     ? `合計 ${fmtMoney(r.collected)} ＝ 台電帳單 ${fmtMoney(r.reference.total)} ✔`
     : `合計 ${fmtMoney(r.collected)}（台電帳單 ${fmtMoney(r.reference.total)}，差額 ${signedMoney(r.collectedMinusReference)}）`;
@@ -63,13 +72,26 @@ export function complianceText(r, { withTotal = true } = {}) {
 
 export const DISCLAIMER = '本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。';
 
-export const billSuffixText = (r) => `${MONTHS_LABEL[r.months]}・${SEASON_SHORT[r.season]}`;
+/**
+ * The season is shown only where it was used: Taipower mode, seasonal custom prices, or an estimated bill.
+ * A year-round custom price hides the season picker, so an entered bill has no season to report.
+ */
+const seasonUsed = (r) => r.mode !== 'custom' || r.customPricing === 'seasonal' || r.reference.source === 'estimated';
+
+export const billSuffixText = (r) => (seasonUsed(r)
+  ? `${MONTHS_LABEL[r.months]}・${SEASON_SHORT[r.season]}` : MONTHS_LABEL[r.months]);
 
 /** "台電帳單：800 度／$1,815（雙月・非夏月）", or the estimated wording. */
 export function billLineText(r) {
   return r.reference.source === 'bill'
     ? `台電帳單：${fmtInt(r.totalKwh)} 度／${fmtMoney(r.reference.total)}（${billSuffixText(r)}）`
     : `台電帳單：${fmtInt(r.totalKwh)} 度／約 ${fmtMoney(r.reference.total)}（依累進費率估算，${billSuffixText(r)}）`;
+}
+
+/** "每度收費：5 元（房東自訂，全年同價）" or "…（房東自訂，夏月價）". */
+export function priceLineText(r) {
+  const kind = r.customPricing === 'seasonal' ? `${SEASON_SHORT[r.season]}價` : '全年同價';
+  return `每度收費：${fmtCents(r.priceCents)} 元（房東自訂，${kind}）`;
 }
 
 export const avgLineText = (r) => `每度平均電價：${fmtMoney(r.reference.total)} ÷ ${fmtInt(r.totalKwh)} 度 = ${avgPriceText(r)} 元`;
@@ -84,8 +106,8 @@ export function formatLineMessage(r, { periodLabel = '' } = {}) {
   out.push(billLineText(r));
   out.push(avgLineText(r));
   if (r.mode === 'custom') {
-    const kind = r.customPricing === 'seasonal' ? `${SEASON_SHORT[r.season]}價` : '全年同價';
-    out.push(`每度收費：${fmtCents(r.priceCents)} 元（房東自訂，${kind}）`);
+    out.push(priceLineText(r));
+    out.push(`應收總額：${chargeText(r)}`);
   }
   out.push(`公共用電：${publicKwhText(r)}，${n} 間平分，每間 ${publicShareText(r)} 度`);
   out.push('');

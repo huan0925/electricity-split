@@ -19,19 +19,36 @@ test('bill amount auto-fills from the progressive rates for season × billing mo
 });
 
 test('bill amount auto-fills from total kWh alone, before any room reading', () => {
-  assert.deepEqual(fill({ totalKwh: 800, rooms: [{ prev: NaN, curr: NaN }] }), { totalKwh: 800, publicKwh: null, billAmount: 1815 });
+  assert.deepEqual(fill({ totalKwh: 800, rooms: [{ prev: NaN, curr: NaN }] }), { totalKwh: 800, publicKwh: null, billAmount: 1815, chargeAmount: null });
 });
 
 test('public kWh auto-fills as total − Σ rooms', () => {
-  assert.deepEqual(fill({ totalKwh: 800 }), { totalKwh: 800, publicKwh: 75, billAmount: 1815 });
+  assert.deepEqual(fill({ totalKwh: 800 }), { totalKwh: 800, publicKwh: 75, billAmount: 1815, chargeAmount: null });
 });
 
 test('total kWh (and so the bill) auto-fills as Σ rooms + public when only public kWh is entered', () => {
-  assert.deepEqual(fill({ publicKwh: 75 }), { totalKwh: 800, publicKwh: 75, billAmount: 1815 });
+  assert.deepEqual(fill({ publicKwh: 75 }), { totalKwh: 800, publicKwh: 75, billAmount: 1815, chargeAmount: null });
 });
 
 test('nothing is guessed when it cannot be known', () => {
-  assert.deepEqual(fill({}), { totalKwh: null, publicKwh: null, billAmount: null });
+  assert.deepEqual(fill({}), { totalKwh: null, publicKwh: null, billAmount: null, chargeAmount: null });
   assert.equal(fill({ totalKwh: 700 }).publicKwh, null); // rooms exceed total: no negative public
   assert.equal(fill({ totalKwh: 0 }).billAmount, null);
+});
+
+test('custom mode: charge amount = total kWh × own price, separate from the Taipower bill estimate', () => {
+  const custom = (c) => ({ mode: 'custom', custom: { pricing: 'flat', flat: '', summer: '', nonSummer: '', ...c } });
+  // 800 × 5 = 4000; the Taipower bill estimate is still 1815 for the cap check
+  assert.deepEqual(fill({ totalKwh: 800, ...custom({ flat: '5' }) }), { totalKwh: 800, publicKwh: 75, billAmount: 1815, chargeAmount: 4000 });
+  // derived total 725 + 75 = 800 × 2.26 = 1808
+  assert.equal(fill({ publicKwh: 75, ...custom({ flat: '2.26' }) }).chargeAmount, 1808);
+  // seasonal: the season picks the price — 800 × 5.5 = 4400 summer, 800 × 4 = 3200 non-summer
+  assert.equal(fill({ totalKwh: 800, season: 'summer', ...custom({ pricing: 'seasonal', summer: '5.5', nonSummer: '4' }) }).chargeAmount, 4400);
+  assert.equal(fill({ totalKwh: 800, ...custom({ pricing: 'seasonal', summer: '5.5', nonSummer: '4' }) }).chargeAmount, 3200);
+  // 333 × 2.25 = 749.25 → 749
+  assert.equal(fill({ totalKwh: 333, ...custom({ flat: '2.25' }) }).chargeAmount, 749);
+  // no price yet, a bad price, or Taipower mode → nothing to show
+  assert.equal(fill({ totalKwh: 800, ...custom({}) }).chargeAmount, null);
+  assert.equal(fill({ totalKwh: 800, ...custom({ flat: '2.255' }) }).chargeAmount, null);
+  assert.equal(fill({ totalKwh: 800, mode: 'taipower', custom: { pricing: 'flat', flat: '5' } }).chargeAmount, null);
 });

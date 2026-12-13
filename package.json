@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
-    "start": "node scripts/serve.js"
+    "start": "node scripts/serve.js",
+    "bump": "node scripts/bump-assets.js"
   },
   "license": "UNLICENSED",
   "devDependencies": {
