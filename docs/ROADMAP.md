@@ -13,7 +13,7 @@ Each one is a direction, not a spec yet. Grill it, then write a spec, before bui
 - The landlord photographs each sub-meter (and optionally the Taipower bill). The page reads the
   numbers into the room's 本期讀數 (and total kWh / bill amount), and the landlord confirms each one before it is used.
 - Paid, because recognition costs money per photo and saves the most time for landlords with many rooms.
-  The manual entry in the house view stays free.
+  Manual entry on the room cards stays free.
 - Open questions: on-device OCR vs a server API (v1 sends nothing off the device, so photos leaving the
   phone needs explicit consent and a privacy note); how to charge (per photo, monthly, per building);
   what accuracy is good enough to show, and how a wrong read gets flagged (e.g. reading < last period).

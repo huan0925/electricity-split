@@ -179,7 +179,7 @@ test('custom mode compares against the estimate when no bill amount', () => {
 test('validation errors', () => {
   const codes = (input) => computeSplit(input).errors.map((e) => e.code);
   assert.deepEqual(codes({ ...base(), rooms: [] }), ['ROOM_COUNT']);
-  assert.deepEqual(codes({ ...base(), rooms: Array(11).fill({ name: 'x', prev: 0, curr: 1 }) }), ['ROOM_COUNT']);
+  assert.deepEqual(codes({ ...base(), rooms: Array(25).fill({ name: 'x', prev: 0, curr: 1 }) }), []); // no room cap (Arlo)
   assert.deepEqual(codes({ ...base(), rooms: [{ name: 'A', prev: 10, curr: 5 }] }), ['READING_ORDER']);
   assert.deepEqual(codes({ ...base(), rooms: [{ name: 'A', prev: 1.5, curr: 5 }] }), ['READING_INVALID']);
   assert.deepEqual(codes({ ...base(), totalKwh: 700 }), ['PUBLIC_NEGATIVE']);

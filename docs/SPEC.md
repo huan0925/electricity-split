@@ -15,7 +15,7 @@ reconciled to the bill, ready to paste into LINE. Not a rent system.
 | Season | `summer` / `nonSummer` (default: nonSummer for Oct–May, summer for Jun–Sep, based on today). Shown for `taipower` and for `seasonal` custom pricing; hidden for `flat` custom pricing (it then only drives the Taipower-bill estimate, and messages do not name a season for an entered bill). |
 | Bill total kWh | Integer ≥ 1. Auto-filled as Σ room kWh + public kWh when only public kWh is entered. |
 | Actual (Taipower) bill amount (NT$) | Integer ≥ 0. In `custom` mode it is used only for the legal-cap check, in its own labelled block. Auto-filled with the progressive charge for total kWh × season × billing months; the user can type over it when the real bill differs (clearing it returns to auto). |
-| Rooms (1–10) | name, previous reading, current reading (integers, current ≥ previous). |
+| Rooms (1 or more, no upper limit) | name, previous reading, current reading (integers, current ≥ previous). |
 | Public kWh | Integer ≥ 0, optional (e.g. a public sub-meter). Auto-filled as total kWh − Σ room kWh. |
 | Mode | `taipower` or `custom`. Chosen first (step 1); no default. |
 | Custom pricing | `flat` (default, year-round) price, or `seasonal` summer + non-summer prices. Chosen in step 1 with the method. Price > 0 with at most 2 decimals. |

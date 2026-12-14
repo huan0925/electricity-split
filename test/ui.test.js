@@ -181,44 +181,20 @@ test('result visuals: step 4 current, big total, usage bar, room cards with shar
   assert.equal(chart.querySelector('.price-line'), null); // no landlord price in Taipower mode
 });
 
-// Arlo: input is a house cross-section — rooms lit by usage, tap a room to enter readings, public = corridor.
-const cells = () => [...doc.querySelectorAll('#floors .house-room')];
-const lit = (el) => Number(el.style.getPropertyValue('--lit'));
-
-test('house: one lit room per row, two per floor, brightness and width follow kWh, corridor shows public kWh', () => {
-  assert.equal(cells().length, 3);
-  assert.deepEqual([...doc.querySelectorAll('#floors .floor')].map((f) => f.children.length), [2, 1]);
-  assert.deepEqual(cells().map((c) => c.querySelector('.hr-name').textContent), ['A', 'B', 'C']);
-  assert.deepEqual(cells().map((c) => c.querySelector('.hr-kwh').textContent), ['200 度', '250 度', '275 度']);
-  const [a, b, c] = cells();
-  assert.ok(lit(a) < lit(b) && lit(b) < lit(c));
-  assert.equal(lit(c), 1); // biggest user is fully lit
-  assert.ok(Number(a.style.flexGrow) < Number(c.style.flexGrow));
-  assert.equal($('#corridorKwh').textContent, '75 度');
-  assert.ok(lit($('#corridor')) > 0 && lit($('#corridor')) < lit(a));
-});
-
-test('house: tapping a room opens only its readings; the corridor opens the public kWh; next walks through', () => {
-  const visibleRows = () => [...doc.querySelectorAll('#rooms .room')].filter((r) => !r.hidden);
-  cells()[1].click();
-  assert.equal(visibleRows().length, 1);
-  assert.equal(visibleRows()[0].querySelector('[data-f="name"]').value, 'B');
-  assert.equal(cells()[1].getAttribute('aria-pressed'), 'true');
-  assert.equal(cells()[0].getAttribute('aria-pressed'), 'false');
-  assert.equal($('#editorTitle').textContent, '抄表：B');
-  assert.equal($('#publicEditor').hidden, true);
-  assert.equal($('#nextSpot').textContent, '下一間：C →');
-  $('#nextSpot').click();
-  assert.equal($('#editorTitle').textContent, '抄表：C');
-  assert.equal($('#nextSpot').textContent, '下一個：公共走廊 →');
-  $('#nextSpot').click();
-  assert.equal(visibleRows().length, 0);
-  assert.equal($('#publicEditor').hidden, false);
-  assert.equal($('#corridor').getAttribute('aria-pressed'), 'true');
-  assert.equal(doc.activeElement, $('[name="publicKwh"]'));
-  assert.equal($('#nextSpot').hidden, true);
-  cells()[0].click();
-  assert.equal($('#publicEditor').hidden, true);
+// Arlo: step 3 is a plain list of room cards (the house cross-section capped rooms per floor).
+test('step 3: every room is its own visible card with colour, readings, kWh and a remove button; public kWh below', () => {
+  assert.equal($('#house'), null);
+  assert.equal($('#corridor'), null);
+  const rows = [...doc.querySelectorAll('#rooms .room')];
+  assert.equal(rows.length, 3);
+  assert.ok(rows.every((r) => !r.hidden));
+  assert.deepEqual(rows.map((r) => r.querySelector('.kwh').textContent), ['本期用電 200 度', '本期用電 250 度', '本期用電 275 度']);
+  assert.ok(rows.every((r) => r.querySelector('[data-f="prev"]') && r.querySelector('[data-f="curr"]') && r.querySelector('.remove svg')));
+  const colors = rows.map((r) => r.style.getPropertyValue('--room-color'));
+  assert.equal(new Set(colors).size, 3);
+  assert.ok(colors.every(Boolean));
+  assert.equal($('[name="publicKwh"]').closest('.public').hidden, false);
+  assert.equal($('[name="publicKwh"]').value, '75');
 });
 
 test('result is a receipt with a compliance stamp in Taipower mode', () => {
@@ -403,12 +379,19 @@ test('invalid readings show an error, not a result', () => {
   assert.deepEqual(stepState(), ['done', 'done', 'current', 'todo']);
 });
 
-test('add / remove rooms, capped at 10', () => {
-  for (let i = 0; i < 12; i++) $('#addRoom').click();
-  assert.equal(doc.querySelectorAll('#rooms .room').length, 10);
-  assert.equal($('#addRoom').disabled, true);
-  doc.querySelector('#rooms .room .remove').click();
-  assert.equal(doc.querySelectorAll('#rooms .room').length, 9);
+test('add / remove rooms: no upper limit, new room gets focus, removing keeps the rest', () => {
+  for (let i = 0; i < 17; i++) $('#addRoom').click();
+  const rows = () => [...doc.querySelectorAll('#rooms .room')];
+  assert.equal(rows().length, 20);
+  assert.equal($('#addRoom').disabled, false);
+  assert.ok(rows().every((r) => !r.hidden));
+  assert.equal(doc.activeElement, rows()[19].querySelector('[data-f="prev"]'));
+  assert.equal(rows()[19].querySelector('[data-f="name"]').placeholder, '房間20');
+  fillRooms([['A', '1000', '1200'], ['B', '500', '750'], ['C', '0', '275'], ...Array.from({ length: 17 }, (_, i) => [`R${i + 4}`, '5', '5'])]);
+  assert.equal(doc.querySelectorAll('#results .room-card').length, 20);
+  rows()[1].querySelector('.remove').click();
+  assert.equal(rows().length, 19);
+  assert.equal(rows()[1].querySelector('[data-f="name"]').value, 'C');
 });
 
 test('room names are rendered as text, never HTML', () => {

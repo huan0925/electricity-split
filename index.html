@@ -120,33 +120,14 @@
 
       <section class="card" id="step3" hidden>
         <h2 class="step-head"><span class="step-num" aria-hidden="true">3</span>抄各房電表</h2>
-        <p class="lead">點房子裡的房間，輸入上期和本期讀數。用電越多，房間越亮、越寬。</p>
-        <div class="house" id="house">
-          <svg class="roof" viewBox="0 0 320 64" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            <path d="M244 30V8h20v36Z" class="chimney"/>
-            <path d="M4 62 160 4l156 58Z"/>
-          </svg>
-          <div class="house-body">
-            <div class="floors" id="floors" role="group" aria-label="房間：點一間輸入讀數"></div>
-            <button type="button" class="corridor" id="corridor" aria-pressed="false">
-              <svg class="stairs" viewBox="0 0 40 120" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 120V100h10V80h10V60h10V40h10v80Z"/></svg>
-              <span class="corridor-name">公共走廊</span>
-              <span class="corridor-kwh" id="corridorKwh">—</span>
-            </button>
-          </div>
-          <div class="ground" aria-hidden="true"></div>
-        </div>
+        <p class="lead">每間房一張卡，填上期和本期讀數，度數會自動算。房間數不限，可隨時加減。</p>
+        <div id="rooms"></div>
         <button type="button" id="addRoom" class="secondary wide">＋ 再加一間</button>
-        <div class="editor" id="editor">
-          <p class="editor-title" id="editorTitle"></p>
-          <div id="rooms"></div>
-          <div class="public" id="publicEditor" hidden>
-            <label>公共用電度數 <span class="auto-tag" data-tag-for="publicKwh" hidden>自動</span>
-              <input name="publicKwh" inputmode="numeric" placeholder="自動：總度數 − 各房度數" data-auto>
-            </label>
-            <p class="hint">樓梯、走廊、熱水器等公共用電由所有房間平分，併入各房應收金額。有公共電表可直接填；沒填帳單總度數時，會以「各房 + 公共」算出總度數。</p>
-          </div>
-          <button type="button" id="nextSpot" class="secondary wide"></button>
+        <div class="public">
+          <label>公共用電度數 <span class="auto-tag" data-tag-for="publicKwh" hidden>自動</span>
+            <input name="publicKwh" inputmode="numeric" placeholder="自動：總度數 − 各房度數" data-auto>
+          </label>
+          <p class="hint">樓梯、走廊、熱水器等公共用電由所有房間平分，併入各房應收金額。有公共電表可直接填；沒填帳單總度數時，會以「各房 + 公共」算出總度數。</p>
         </div>
       </section>
     </form>

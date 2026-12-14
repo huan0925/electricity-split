@@ -1,7 +1,6 @@
 // Pure calculation engine. All money math is integer (cents or whole NT$) so totals are exact.
 import { RATES } from './rates.js';
 
-export const MAX_ROOMS = 10;
 export const defaultRoomName = (i) => `房間${i + 1}`;
 
 const isNonNegInt = (x) => Number.isInteger(x) && x >= 0;
@@ -90,8 +89,8 @@ function validate(input) {
   if (given(billAmount) && !isNonNegInt(billAmount)) err('BILL_AMOUNT', '台電帳單金額需為 0 以上的整數');
 
   let readingsOk = true;
-  if (!Array.isArray(rooms) || rooms.length < 1 || rooms.length > MAX_ROOMS) {
-    err('ROOM_COUNT', `房間數需為 1–${MAX_ROOMS} 間`);
+  if (!Array.isArray(rooms) || rooms.length < 1) {
+    err('ROOM_COUNT', '至少要有 1 間房');
     readingsOk = false;
   } else {
     rooms.forEach((r, i) => {

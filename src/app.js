@@ -1,5 +1,5 @@
 // DOM wiring only: read form → computeSplit → render. All maths live in calc.js.
-import { computeSplit, autoFill, MAX_ROOMS, defaultRoomName } from './calc.js';
+import { computeSplit, autoFill, defaultRoomName } from './calc.js';
 import { toInput, toInt } from './form.js';
 import {
   formatLineMessage, fmtInt, fmtMoney, fmtCents, fmtRatio,
@@ -49,36 +49,22 @@ function s(tag, attrs = {}, ...children) {
 
 const pct = (part, whole) => `${whole > 0 ? (100 * part) / whole : 0}%`;
 
-/** What step 3's editor shows: a room index, or 'public' for the corridor. */
-let selected = 0;
-const PUBLIC = 'public';
-
-function select(spot) {
-  selected = spot;
-  update();
-  const target = spot === PUBLIC
-    ? field('publicKwh')
-    : [...roomsEl.children[spot].querySelectorAll('[data-f="prev"], [data-f="curr"]')].find((el) => !el.value) ?? roomsEl.children[spot].querySelector('[data-f="prev"]');
-  target.focus({ preventScroll: true });
-}
-
+/** Step 3: one card per room, any number of rooms. */
 function addRoom() {
-  if (roomsEl.children.length >= MAX_ROOMS) return;
   const row = h('div', { class: 'room' },
     h('label', {}, '房間名稱', h('input', { 'data-f': 'name', placeholder: defaultRoomName(roomsEl.children.length) })),
     h('label', {}, '上期讀數', h('input', { 'data-f': 'prev', inputmode: 'numeric', placeholder: '例：1000' })),
     h('label', {}, '本期讀數', h('input', { 'data-f': 'curr', inputmode: 'numeric', placeholder: '例：1200' })),
     h('button', { type: 'button', class: 'remove', 'aria-label': '刪除此房間', onclick: () => {
       if (roomsEl.children.length <= 1) return;
-      const i = [...roomsEl.children].indexOf(row);
       row.remove();
-      if (selected !== PUBLIC && selected > i) selected -= 1;
       update();
     } }, icon('close')),
     h('p', { class: 'kwh' }),
   );
   roomsEl.append(row);
   update();
+  return row;
 }
 
 // Fields marked data-auto are filled in by the page until the user types their own value;
@@ -141,18 +127,14 @@ function syncVisibility(raw) {
   if (!custom) document.getElementById('kwhRow').after(billHint);
   document.getElementById('flatPrice').hidden = raw.pricing === 'seasonal';
   document.getElementById('seasonalPrice').hidden = raw.pricing !== 'seasonal';
-  document.getElementById('addRoom').disabled = roomsEl.children.length >= MAX_ROOMS;
   const rows = [...roomsEl.children];
-  if (selected !== PUBLIC) selected = Math.min(selected, rows.length - 1);
   rows.forEach((row, i) => {
     const kwh = rowKwh(row);
     row.style.setProperty('--room-color', roomColor(i));
     row.querySelector('[data-f="name"]').placeholder = defaultRoomName(i);
     row.querySelector('.remove').disabled = rows.length <= 1;
     row.querySelector('.kwh').textContent = kwh === null ? '' : `本期用電 ${fmtInt(kwh)} 度`;
-    row.hidden = selected !== i;
   });
-  syncHouse(rows);
 }
 
 /** A row's own kWh, or null until both readings are valid. */
@@ -162,57 +144,6 @@ function rowKwh(row) {
   return Number.isInteger(prev) && Number.isInteger(curr) && curr >= prev ? curr - prev : null;
 }
 
-const roomLabel = (row, i) => row.querySelector('[data-f="name"]').value.trim() || defaultRoomName(i);
-const ROOMS_PER_FLOOR = 2;
-
-/**
- * Step 3's house cross-section: one lit window per room, brightness and width by kWh (relative to the
- * biggest user, corridor included), and the public corridor/stairwell beside them. Tapping a room or the
- * corridor opens its readings in the editor below.
- */
-function syncHouse(rows) {
-  const kwhs = rows.map(rowKwh);
-  const pub = toInt(field('publicKwh').value);
-  const max = Math.max(1, ...kwhs.filter((k) => k !== null), Number.isInteger(pub) ? pub : 0);
-  const lit = (k) => (k === null ? 0 : 0.18 + (0.82 * k) / max);
-  const cells = rows.map((row, i) => {
-    const k = kwhs[i];
-    const name = roomLabel(row, i);
-    const level = lit(k);
-    return h('button', {
-      type: 'button',
-      class: `house-room${level > 0.55 ? ' bright' : ''}`,
-      'aria-pressed': String(selected === i),
-      'aria-label': `${name}，${k === null ? '尚未抄表' : `${fmtInt(k)} 度`}`,
-      'data-kwh': k ?? '',
-      style: `--lit:${level.toFixed(3)};--room-color:${roomColor(i)};flex-grow:${(1 + (k ?? 0) / max).toFixed(3)}`,
-      onclick: () => select(i),
-    },
-    s('svg', { class: 'lamp', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' },
-      s('path', { d: 'M12 2v4' }), s('path', { d: 'M6 13a6 6 0 0 1 12 0Z' }), s('path', { d: 'M10 16a2 2 0 0 0 4 0' })),
-    h('span', { class: 'hr-name' }, name),
-    h('span', { class: 'hr-kwh' }, k === null ? '點我抄表' : `${fmtInt(k)} 度`));
-  });
-  const floors = [];
-  for (let i = 0; i < cells.length; i += ROOMS_PER_FLOOR) floors.push(h('div', { class: 'floor' }, cells.slice(i, i + ROOMS_PER_FLOOR)));
-  document.getElementById('floors').replaceChildren(...floors);
-
-  const corridor = document.getElementById('corridor');
-  const pubLevel = lit(Number.isInteger(pub) ? pub : null);
-  corridor.style.setProperty('--lit', pubLevel.toFixed(3));
-  corridor.classList.toggle('bright', pubLevel > 0.55);
-  corridor.setAttribute('aria-pressed', String(selected === PUBLIC));
-  corridor.setAttribute('aria-label', `公共走廊，${Number.isInteger(pub) ? `${fmtInt(pub)} 度` : '尚未有度數'}`);
-  document.getElementById('corridorKwh').textContent = Number.isInteger(pub) ? `${fmtInt(pub)} 度` : '—';
-
-  document.getElementById('publicEditor').hidden = selected !== PUBLIC;
-  document.getElementById('editorTitle').textContent = selected === PUBLIC ? '抄表：公共走廊' : `抄表：${roomLabel(rows[selected], selected)}`;
-  const next = document.getElementById('nextSpot');
-  const nextSpot = selected === PUBLIC ? null : selected + 1 < rows.length ? selected + 1 : PUBLIC;
-  next.hidden = nextSpot === null;
-  next.textContent = nextSpot === PUBLIC ? '下一個：公共走廊 →' : nextSpot === null ? '' : `下一間：${roomLabel(rows[nextSpot], nextSpot)} →`;
-  next.dataset.spot = nextSpot ?? '';
-}
 
 /** Writes derived total kWh / public kWh / bill amount into every field the user has not typed in. */
 function syncAutoFields(raw) {
@@ -553,14 +484,9 @@ form.elements.namedItem('season').value = seasonForMonth(new Date().getMonth() +
 document.getElementById('rateSource').textContent =
   `費率依據：${RATES.name}，查核日 ${RATES.verifiedOn}。${RATES.note}`;
 document.getElementById('addRoom').addEventListener('click', () => {
-  if (roomsEl.children.length >= MAX_ROOMS) return;
-  addRoom();
-  select(roomsEl.children.length - 1);
-});
-document.getElementById('corridor').addEventListener('click', () => select(PUBLIC));
-document.getElementById('nextSpot').addEventListener('click', (e) => {
-  const spot = e.currentTarget.dataset.spot;
-  if (spot) select(spot === PUBLIC ? PUBLIC : Number(spot));
+  const row = addRoom();
+  row.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  row.querySelector('[data-f="prev"]').focus({ preventScroll: true });
 });
 form.addEventListener('input', (e) => {
   if (e.target.hasAttribute?.('data-auto')) e.target.dataset.manual = e.target.value.trim() ? '1' : '';

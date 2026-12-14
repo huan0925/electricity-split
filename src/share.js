@@ -1,6 +1,5 @@
 // Per-room sharing: one room's bill as a LINE message and as a link that carries the bill in the URL
 // fragment (after #), so a tenant sees only their own bill and nothing is stored or sent to a server.
-import { MAX_ROOMS } from './calc.js';
 import {
   fmtInt, fmtMoney, publicShareText, roomFormulaText, readingsText,
   billLineText, avgLineText, priceLineText, complianceText, DISCLAIMER,
@@ -60,7 +59,7 @@ export function decodeShare(hash) {
   const periodLabel = (params.get('p') ?? '').trim();
   if ([s, e, pk, rc, tk, tb, a, mo, pc].some(Number.isNaN) || !mode || !season) return bad;
   if (!name || name.length > MAX_TEXT || periodLabel.length > MAX_TEXT) return bad;
-  if (e < s || rc < 1 || rc > MAX_ROOMS || tk < 1 || (mo !== 1 && mo !== 2)) return bad;
+  if (e < s || rc < 1 || tk < 1 || (mo !== 1 && mo !== 2)) return bad;
   const kwh = e - s;
   if (kwh + pk > tk) return bad;
   if (mode === 'custom' && pc < 1) return bad;
