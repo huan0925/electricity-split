@@ -26,6 +26,12 @@ test('no history yet: the history card is hidden', () => {
   assert.equal($('#history').hidden, true);
 });
 
+test('date fields say to copy the bill\'s 計費期間 (ROC year) and skip 抄表日／收費日', () => {
+  const hint = $('#periodSourceHint').textContent;
+  assert.equal(hint, '照帳單「計費期間」填（例：110/03/25 就是 2021/03/25）；抄表日、收費日不用填。');
+  assert.ok($('[name="periodEnd"]').closest('.row').nextElementSibling === $('#periodSourceHint'));
+});
+
 test('calendar dates set 雙月, the season and the period label', () => {
   choose('mode', 'taipower');
   $('[name="months"]').value = '1';
