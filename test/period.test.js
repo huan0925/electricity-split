@@ -57,3 +57,11 @@ test('the next period starts the day after the last one ended', () => {
   assert.equal(nextDay('2028-02-28'), '2028-02-29');
   assert.equal(nextDay('junk'), '');
 });
+
+test('seasonless summary (全年同一價) keeps days and 單／雙月, drops the season and the split', () => {
+  const p = periodInfo('2026-05-10', '2026-07-09');
+  const text = periodSummaryText(p, { seasonless: true });
+  assert.equal(text, '61 天・雙月（依日期自動判斷）');
+  assert.doesNotMatch(text, /夏月/);
+  assert.equal(periodSummaryText(periodInfo('2026-10-15', '2026-11-14'), { seasonless: true }), '31 天・單月（依日期自動判斷）');
+});

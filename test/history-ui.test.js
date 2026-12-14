@@ -57,6 +57,20 @@ test('a period across 6/1 flags the day split; a typed label is kept', () => {
   assert.equal($('[name="periodLabel"]').value, '115年5/10–7/10');
 });
 
+test('全年同一價 hides 夏月／非夏月 in the period hint; 夏月／非夏月不同價 shows it again', () => {
+  choose('mode', 'custom');
+  choose('pricing', 'flat');
+  pickDate('periodStart', '2026-05-10');
+  pickDate('periodEnd', '2026-07-09');
+  assert.equal($('#periodHint').textContent, '61 天・雙月（依日期自動判斷）');
+  choose('pricing', 'seasonal');
+  assert.match($('#periodHint').textContent, /61 天・雙月・夏月.*跨夏月 39 天、非夏月 22 天/);
+  choose('pricing', 'flat');
+  assert.doesNotMatch($('#periodHint').textContent, /夏月/);
+  choose('mode', 'taipower');
+  assert.match($('#periodHint').textContent, /雙月・夏月/);
+});
+
 test('end before start is shown as an error and leaves months/season alone', () => {
   pickDate('periodStart', '2026-12-14');
   pickDate('periodEnd', '2026-10-15');

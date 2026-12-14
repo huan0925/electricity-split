@@ -158,7 +158,11 @@ function syncAutoFields(raw) {
   label.classList.toggle('auto', !isManual('periodLabel') && label.value !== '');
   form.querySelector('[data-tag-for="periodLabel"]').hidden = isManual('periodLabel') || label.value === '';
   const periodHint = document.getElementById('periodHint');
-  periodHint.textContent = info.ok || info.message ? periodSummaryText(info) : '選好日期，單／雙月和夏月／非夏月會自動判斷。';
+  // A year-round custom price (全年同一價) has no season, so the hint keeps only days and 單／雙月.
+  const seasonless = raw.mode === 'custom' && raw.pricing !== 'seasonal';
+  periodHint.textContent = info.ok || info.message
+    ? periodSummaryText(info, { seasonless })
+    : (seasonless ? '選好日期，單／雙月會自動判斷。' : '選好日期，單／雙月和夏月／非夏月會自動判斷。');
   periodHint.classList.toggle('warn-text', !info.ok && Boolean(info.message));
   const charge = field('chargeAmount'); // read-only: always total kWh × price, never typed
   charge.value = auto.chargeAmount === null ? '' : String(auto.chargeAmount);

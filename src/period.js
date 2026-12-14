@@ -65,9 +65,13 @@ export function periodInfo(startIso, endIso) {
   };
 }
 
-/** "61 天・雙月・非夏月", plus the split when the period crosses 6/1 or 10/1. */
-export function periodSummaryText(info) {
+/**
+ * "61 天・雙月・非夏月", plus the split when the period crosses 6/1 or 10/1.
+ * With a year-round custom price the season is irrelevant: just "61 天・雙月".
+ */
+export function periodSummaryText(info, { seasonless = false } = {}) {
   if (!info.ok) return info.message;
+  if (seasonless) return `${info.days} 天・${info.months === 1 ? '單月' : '雙月'}（依日期自動判斷）`;
   const season = info.season === 'summer' ? '夏月' : '非夏月';
   const base = `${info.days} 天・${info.months === 1 ? '單月' : '雙月'}・${season}（依日期自動判斷）`;
   if (!info.straddles) return base;
