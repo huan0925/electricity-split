@@ -317,21 +317,20 @@ input[type="date"] { min-height: 48px; }
 
 /* ── Tenant checker (item 7) ────────────────────────── */
 .aud-switch { display: inline-block; margin-top: 10px; font-weight: 700; color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; line-height: 44px; }
-.choices.three { grid-template-columns: repeat(3, 1fr); }
-.choices.three .choice { padding: 10px; }
 .verdict { margin: 12px 0 4px; font-size: 1.12rem; font-weight: 800; line-height: 1.45; }
-.verdict.over, .verdict.likelyOver { color: #B03A2E; }
-.verdict.over { padding: 12px 14px; border-left: 6px solid #C0392B; border-radius: 12px; background: #FBEAE7; color: #8E2A1F; }
-.verdict.legal, .verdict.likelyLegal { color: var(--brand-ink); }
+.verdict.over, .verdict.under { padding: 12px 14px; border-left: 6px solid #C0392B; border-radius: 12px; background: #FBEAE7; color: #8E2A1F; }
+.verdict.match { color: var(--brand-ink); }
+label small.optional { font-weight: 400; color: var(--muted); }
+#priceRow[hidden] { display: none; }
+.legal-ref { margin: 36px 0 0; padding-top: 14px; border-top: 1.5px dotted #D9CCB8; font-size: .92rem; }
+.legal-ref summary { cursor: pointer; font-weight: 700; color: var(--brand-ink); min-height: 44px; display: flex; align-items: center; }
+.legal-ref p { margin: 6px 0; }
 .compare { width: 100%; height: auto; display: block; margin: 6px 0; }
 .compare .bar-label { font-size: 13px; font-weight: 700; fill: var(--ink); }
 .compare .bar-value { font-size: 13px; font-weight: 700; fill: var(--ink); font-family: var(--mono); }
 .compare .bar-price { fill: var(--brand); }
 .compare .bar-over { fill: #C0392B; }
 .compare .bar-cap { fill: #9C8C76; }
-.compare .bar-lo { fill: #9C8C76; }
-.hero-amount.small { font-size: 1.6rem; }
-.lease-note { font-size: .84rem; border-left: 3px solid #CFC3B1; padding: 2px 0 2px 10px; margin: 12px 0 0; }
 .landlord-cta { padding-top: 32px; border-top: 1.5px dotted #D9CCB8; }
 .landlord-cta .lead { margin-bottom: 4px; }
 .tenant-links { line-height: 2.2; }
@@ -341,7 +340,6 @@ footer { color: var(--muted); font-size: .84rem; margin: 56px 2px 0; border-top:
 
 @media (max-width: 380px) {
   :root { font-size: 16px; }
-  .choices.three { grid-template-columns: 1fr; }
   .choices.two { grid-template-columns: 1fr; }
   .progress .label { font-size: .7rem; }
   .hero-amount { font-size: 2.4rem; }

@@ -1,10 +1,10 @@
 // Tenant checker page (check.html): DOM wiring only. All maths live in checker.js / calc.js.
 import { progressiveCharge } from './calc.js';
 import {
-  toCheckInput, checkPrice, verdictText, leaseText, detailLines, landlordMessage, shareText,
+  toCheckInput, checkAmount, verdictText, detailLines, legalText, landlordMessage, shareText,
   encodeCheck, decodeCheck, isCheckHash, RATE_SOURCE,
 } from './checker.js';
-import { fmtCents, fmtMoney, fmtRatio } from './message.js';
+import { fmtMoney } from './message.js';
 import { seasonForMonth } from './rates.js';
 import { h, s, copy, lineShareUrl, pageBase, receiptHead, today } from './dom.js';
 import { toInt } from './form.js';
@@ -12,15 +12,25 @@ import { toInt } from './form.js';
 const form = document.getElementById('checkForm');
 const out = document.getElementById('checkResult');
 const field = (name) => form.elements.namedItem(name);
+const FIELDS = ['charged', 'usage', 'publicKwh', 'price', 'totalKwh', 'months', 'season'];
 
 function readRaw() {
   const fd = new FormData(form);
   const get = (k) => String(fd.get(k) ?? '');
-  return {
-    price: get('price'), usage: get('usage'), totalKwh: get('totalKwh'),
-    billAmount: field('billAmount').dataset.manual === '1' ? get('billAmount') : '',
-    months: get('months'), season: get('season'), lease: get('lease'),
-  };
+  const raw = Object.fromEntries(FIELDS.map((k) => [k, get(k)]));
+  raw.mode = get('mode') || 'price';
+  raw.billAmount = field('billAmount').dataset.manual === '1' ? get('billAmount') : '';
+  return raw;
+}
+
+/** Fixed price → price field, bill optional (reference only). Taipower → bill needed, no price field. */
+function syncMode(mode) {
+  const taipower = mode === 'taipower';
+  document.getElementById('priceRow').hidden = taipower;
+  document.getElementById('billHead').textContent = taipower ? '台電帳單' : '台電帳單（選填，參考用）';
+  document.getElementById('billHint').textContent = taipower
+    ? '整個電表的台電帳單：總度數必填；金額不知道可留白，會依累進費率估算。'
+    : '有帳單的話，下面會順便告訴你每度價格和台電平均電價差多少。';
 }
 
 /** The bill amount shows the progressive estimate until the tenant types the real one. */
@@ -37,76 +47,69 @@ function syncEstimate(raw) {
   form.querySelector('[data-tag-for="billAmount"]').hidden = manual || el.value === '';
 }
 
-/** Two bars on one scale: what the landlord charges per kWh vs the bill's average (the cap). */
+/** Two bars on one scale: what the landlord charged vs what the pricing works out to. */
 function compareBars(r) {
-  const capCents = r.reference ? (r.cap.num * 100) / r.cap.den : r.range.hiCents;
   const rows = [
-    { label: '房東收', cents: r.priceCents, cls: r.verdict === 'over' || r.verdict === 'likelyOver' ? 'bar-over' : 'bar-price' },
-    r.reference
-      ? { label: '合法上限', cents: capCents, cls: 'bar-cap' }
-      : { label: '一般上限', cents: r.range.hiCents, lo: r.range.loCents, cls: 'bar-cap' },
+    { label: '房東收', amount: r.charged, cls: r.verdict === 'match' ? 'bar-price' : 'bar-over' },
+    { label: '應收', amount: r.expected, cls: 'bar-cap' },
   ];
-  const W = 300; const rowH = 34; const labelW = 64; const max = Math.max(...rows.map((x) => x.cents)) * 1.15;
-  const x = (c) => labelW + (c / max) * (W - labelW - 70);
-  const text = (c) => fmtRatio(Math.round(c * 100), 10000, 2);
+  const W = 300; const rowH = 34; const labelW = 64; const max = Math.max(1, ...rows.map((x) => x.amount)) * 1.2;
+  const x = (a) => labelW + (a / max) * (W - labelW - 70);
   return s('svg', {
     class: 'compare', viewBox: `0 0 ${W} ${rows.length * rowH + 4}`, role: 'img',
-    'aria-label': rows.map((row) => `${row.label} 每度 ${row.lo ? `${text(row.lo)}–` : ''}${text(row.cents)} 元`).join('，'),
+    'aria-label': rows.map((row) => `${row.label} ${fmtMoney(row.amount)}`).join('，'),
   }, rows.map((row, i) => [
     s('text', { x: 0, y: i * rowH + 22, class: 'bar-label' }, row.label),
-    row.lo && s('rect', { x: labelW, y: i * rowH + 8, width: x(row.lo) - labelW, height: 20, rx: 4, class: 'bar-lo' }),
-    s('rect', { x: labelW, y: i * rowH + 8, width: Math.max(x(row.cents) - labelW, 2), height: 20, rx: 4, class: row.cls, 'fill-opacity': row.lo ? 0.45 : 1 }),
-    s('text', { x: x(row.cents) + 6, y: i * rowH + 23, class: 'bar-value' }, `${row.lo ? `${text(row.lo)}–` : ''}${text(row.cents)} 元`),
+    s('rect', { x: labelW, y: i * rowH + 8, width: Math.max(x(row.amount) - labelW, 2), height: 20, rx: 4, class: row.cls }),
+    s('text', { x: x(row.amount) + 6, y: i * rowH + 23, class: 'bar-value' }, fmtMoney(row.amount)),
   ]));
 }
 
 function hero(r) {
-  if (r.verdict === 'over') return [h('p', { class: 'hero-label' }, '這期約多付'), h('p', { class: 'hero-amount' }, fmtMoney(r.overpaid))];
-  if (r.verdict === 'legal') return [h('p', { class: 'hero-label' }, '這期每度最多可收'), h('p', { class: 'hero-amount' }, `${fmtCents(r.cap.maxLegalCents)} 元`)];
-  return [h('p', { class: 'hero-label' }, '填上台電帳單總度數，就能算出確切上限'), h('p', { class: 'hero-amount small' }, '還差帳單')];
+  if (r.verdict === 'match') return [h('p', { class: 'hero-label' }, '差額'), h('p', { class: 'hero-amount' }, r.diff ? `${fmtMoney(Math.abs(r.diff))}（四捨五入）` : '$0')];
+  return [h('p', { class: 'hero-label' }, r.verdict === 'over' ? '房東多收' : '房東少收'), h('p', { class: 'hero-amount' }, fmtMoney(Math.abs(r.diff)))];
 }
 
 const checkLink = (raw) => `${pageBase()}#${encodeCheck(raw)}`;
 const toolLink = () => new URL('./', location.href).href;
+const stepHead = () => h('h2', { class: 'step-head' }, h('span', { class: 'step-num', 'aria-hidden': 'true' }, '3'), '核對結果');
 
 function render() {
   const raw = readRaw();
+  syncMode(raw.mode);
   syncEstimate(raw);
-  if (!raw.price.trim() && !raw.usage.trim()) {
-    out.replaceChildren(h('h2', { class: 'step-head' }, h('span', { class: 'step-num', 'aria-hidden': 'true' }, '3'), '檢查結果'),
-      h('p', { class: 'empty' }, '填上房東每度收費和你的用電度數，結果會馬上出現在這裡。'));
+  if (!raw.charged.trim() && !raw.usage.trim()) {
+    out.replaceChildren(stepHead(), h('p', { class: 'empty' }, '填上房東收的金額和你的用電度數，結果會馬上出現在這裡。'));
     return;
   }
-  const r = checkPrice(toCheckInput(raw));
-  const head = h('h2', { class: 'step-head' }, h('span', { class: 'step-num', 'aria-hidden': 'true' }, '3'), '檢查結果');
+  const r = checkAmount(toCheckInput(raw));
   if (!r.ok) {
-    out.replaceChildren(head, h('div', { class: 'errors-box' }, h('p', {}, '還差一點，有幾個地方再確認一下：'),
+    out.replaceChildren(stepHead(), h('div', { class: 'errors-box' }, h('p', {}, '還差一點，有幾個地方再確認一下：'),
       h('ul', { class: 'errors' }, r.errors.map((e) => h('li', {}, e.message)))));
     return;
   }
   const link = checkLink(raw);
-  const children = [head,
-    h('div', { class: 'receipt-wrap' }, h('article', { class: 'receipt', 'aria-label': '電費合法檢查' },
-      receiptHead('電費合法檢查', `查核 ${today()}`),
-      h('p', { class: `verdict ${r.verdict}`, role: r.verdict === 'over' ? 'alert' : null },
-        r.verdict === 'over' ? `注意：${verdictText(r)}` : verdictText(r)),
+  const children = [stepHead(),
+    h('div', { class: 'receipt-wrap' }, h('article', { class: 'receipt', 'aria-label': '電費金額核對' },
+      receiptHead('電費金額核對', `核對 ${today()}`),
+      h('p', { class: `verdict ${r.verdict}`, role: r.verdict === 'match' ? null : 'alert' }, verdictText(r)),
       compareBars(r),
       h('div', { class: 'hero' }, ...hero(r)),
       h('ul', { class: 'room-lines' }, detailLines(r).map((line) => h('li', {}, line))),
-      r.reference?.source === 'estimated' && h('p', { class: 'receipt-note' }, '* 帳單金額是依台電累進費率估算；實際帳單不同時請在上方改成帳單金額。'),
-      h('p', { class: 'lease-note' }, leaseText(r.lease)),
+      r.mode === 'taipower' && r.reference.source === 'estimated'
+        && h('p', { class: 'receipt-note' }, '* 帳單金額是依台電累進費率估算；實際帳單不同時請在上方改成帳單金額。'),
       h('p', { class: 'receipt-foot' }, RATE_SOURCE),
     )),
   ];
 
-  if (r.verdict !== 'legal') {
+  if (r.verdict !== 'match') {
     const msg = landlordMessage(r, { checkLink: link, toolLink: toolLink() });
     const box = h('textarea', { readonly: true, id: 'landlordMsg', 'aria-label': '給房東的訊息' });
     box.value = msg;
     const status = h('p', { class: 'copy-status', role: 'status' });
     children.push(h('div', { class: 'panel' },
-      h('h3', { class: 'section-title' }, r.reference ? '有禮貌地跟房東說' : '先跟房東要帳單'),
-      h('p', { class: 'hint' }, '語氣是詢問、不是指責。可以先看過、改成你習慣的說法再傳。'),
+      h('h3', { class: 'section-title' }, '有禮貌地問房東'),
+      h('p', { class: 'hint' }, '語氣是詢問、不是指責，附上你的算法。可以先看過、改成你習慣的說法再傳。'),
       box,
       h('div', { class: 'btn-row' },
         h('a', { class: 'btn line-btn', id: 'msgLine', href: lineShareUrl(msg), target: '_blank', rel: 'noopener' }, '用 LINE 傳給房東'),
@@ -115,28 +118,33 @@ function render() {
   }
 
   const share = shareText(r, link);
-  const linkBox = h('input', { readonly: true, class: 'room-link', id: 'checkLink', 'aria-label': '這次檢查的連結' });
+  const linkBox = h('input', { readonly: true, class: 'room-link', id: 'checkLink', 'aria-label': '這次核對的連結' });
   linkBox.value = link;
   const status = h('p', { class: 'copy-status', role: 'status' });
   children.push(h('div', { class: 'panel' },
-    h('h3', { class: 'section-title' }, '分享這次檢查'),
+    h('h3', { class: 'section-title' }, '分享這次核對'),
     h('p', { class: 'hint' }, '連結裡只有上面填的數字，打開就是同一份結果；不會存到任何伺服器。'),
     linkBox,
     h('div', { class: 'btn-row' },
       h('a', { class: 'btn line-btn', id: 'shareLine', href: lineShareUrl(share), target: '_blank', rel: 'noopener' }, '用 LINE 分享給朋友'),
       h('button', { type: 'button', class: 'secondary', onclick: () => copy(link, linkBox, status, '已複製連結。') }, '複製連結')),
     status));
+
+  children.push(h('details', { class: 'legal-ref', id: 'legalRef' },
+    h('summary', {}, '參考：每度價格和合法上限'),
+    h('p', {}, legalText(r)),
+    h('p', { class: 'hint' }, '這只是每度單價的參考，不影響上面的金額核對。')));
   out.replaceChildren(...children);
 }
 
-/** A shared check link (#c=1&…) fills the form, so the result shows straight away. */
+/** A shared check link (#c=2&…) fills the form, so the result shows straight away. */
 function loadFromHash() {
   const raw = isCheckHash(location.hash) ? decodeCheck(location.hash) : null;
   if (!raw) return;
-  for (const k of ['price', 'usage', 'totalKwh', 'months', 'season']) field(k).value = raw[k];
+  for (const k of FIELDS) field(k).value = raw[k];
   field('billAmount').value = raw.billAmount;
   field('billAmount').dataset.manual = raw.billAmount ? '1' : '';
-  form.querySelector(`input[name="lease"][value="${raw.lease}"]`).checked = true;
+  form.querySelector(`input[name="mode"][value="${raw.mode}"]`).checked = true;
 }
 
 field('season').value = seasonForMonth(new Date().getMonth() + 1);

@@ -503,7 +503,7 @@ function renderTenant() {
   resultsEl.hidden = true;
   const v = decodeShare(location.hash);
   const back = h('p', { class: 'tenant-links' },
-    h('a', { href: 'check.html' }, '覺得每度太貴？房客自己檢查合法上限 →'), h('br'),
+    h('a', { href: 'check.html' }, '對電費金額有疑問？房客自己核對 →'), h('br'),
     h('a', { href: pageBase() }, '我是房東，自己算電費 →'));
   if (!v.ok) {
     tenantEl.replaceChildren(h('h2', {}, '連結無法讀取'),

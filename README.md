@@ -27,10 +27,11 @@ then enter the room readings and read the result.
 - **History on this device only**: 「存下這期」 keeps the readings and amounts in the browser's localStorage
   (never uploaded). 「開始下一期」 fills each room's 上期讀數 from last period, and the history card shows each
   room's usage over the last six periods.
-- **Tenant checker** (`check.html`): a tenant enters the landlord's per-kWh price and their own kWh and
-  instantly sees whether it is over the legal cap and how much they overpaid this period (with the building
-  bill: exact; without it: a typical range). It writes a polite LINE message to the landlord that links this
-  tool, and the check itself can be shared as a link.
+- **Tenant checker** (`check.html`): a tenant checks whether the landlord's amount is right. They enter what
+  was charged, their own kWh, an optional public-share kWh, and how the landlord prices (a fixed per-kWh price,
+  or the Taipower bill's average). The page shows the expected amount, the difference and match/mismatch
+  (NT$1 rounding counts as a match). On a mismatch it writes a polite LINE message showing the working. The
+  legal cap is reference info in a closed section. The check can be shared as a link.
 - Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
   the rates were verified.
 
