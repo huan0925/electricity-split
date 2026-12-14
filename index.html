@@ -5,20 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#FBF6EE">
   <meta name="format-detection" content="telephone=no">
-  <title>分表電費分攤｜台電累進電價・合法上限檢查</title>
-  <meta name="description" content="房東免費工具：依台電帳單分攤各房電費、公共電平分、檢查每度電價是否超過合法上限，一鍵傳 LINE 給每位房客。">
-  <link rel="stylesheet" href="styles.css?v=20261213-2008">
+  <title>分表電費分攤｜台電累進電價</title>
+  <meta name="description" content="房東免費工具：依台電帳單分攤各房電費、公共電平分，一鍵傳 LINE 給每位房客。">
+  <link rel="stylesheet" href="styles.css?v=20261214-1314">
   <!-- Cache-busting: `npm run bump` rewrites every ?v= on each deploy; test/assets.test.js checks they agree. -->
   <script type="importmap">
   {
     "imports": {
-      "./src/calc.js": "./src/calc.js?v=20261213-2008",
-      "./src/form.js": "./src/form.js?v=20261213-2008",
-      "./src/history.js": "./src/history.js?v=20261213-2008",
-      "./src/message.js": "./src/message.js?v=20261213-2008",
-      "./src/period.js": "./src/period.js?v=20261213-2008",
-      "./src/rates.js": "./src/rates.js?v=20261213-2008",
-      "./src/share.js": "./src/share.js?v=20261213-2008"
+      "./src/calc.js": "./src/calc.js?v=20261214-1314",
+      "./src/checker.js": "./src/checker.js?v=20261214-1314",
+      "./src/dom.js": "./src/dom.js?v=20261214-1314",
+      "./src/form.js": "./src/form.js?v=20261214-1314",
+      "./src/history.js": "./src/history.js?v=20261214-1314",
+      "./src/message.js": "./src/message.js?v=20261214-1314",
+      "./src/period.js": "./src/period.js?v=20261214-1314",
+      "./src/rates.js": "./src/rates.js?v=20261214-1314",
+      "./src/share.js": "./src/share.js?v=20261214-1314"
     }
   }
   </script>
@@ -38,6 +40,7 @@
     <ul class="trust" aria-label="特色">
       <li>免費・免註冊</li><li>資料不上傳</li><li>依台電費率</li>
     </ul>
+    <a class="aud-switch" id="tenantCheckLink" href="check.html">我是房客：核對房東收的電費對不對 →</a>
   </header>
 
   <nav class="progress" id="progress" aria-label="填寫進度">
@@ -67,10 +70,10 @@
         <div class="choices">
           <label class="choice big"><input type="radio" name="mode" value="taipower">
             <svg class="choice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
-            <span><strong>照台電帳單平均分</strong> <em class="pill">建議</em><br><small>合法、各房加起來剛好等於帳單，最不會有爭議</small></span></label>
+            <span><strong>照台電帳單平均分</strong> <em class="pill">建議</em><br><small>各房加起來剛好等於帳單，最不會有爭議</small></span></label>
           <label class="choice big"><input type="radio" name="mode" value="custom">
             <svg class="choice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>
-            <span><strong>我自己訂每度價格</strong><br><small>例如每度 5 元，會幫你檢查有沒有超過合法上限</small></span></label>
+            <span><strong>我自己訂每度價格</strong><br><small>例如每度 5 元</small></span></label>
         </div>
         <div id="customFields" class="subcard" hidden>
           <h3>每度價格怎麼訂？</h3>
@@ -102,6 +105,7 @@
             <label>開始日<input type="date" name="periodStart"></label>
             <label>結束日<input type="date" name="periodEnd"></label>
           </div>
+          <p class="hint" id="periodSourceHint">照帳單「計費期間」填（例：110/03/25 就是 2021/03/25）；抄表日、收費日不用填。</p>
           <p class="hint" id="periodHint" role="status">選好日期，單／雙月和夏月／非夏月會自動判斷。</p>
           <label>帳期名稱（會寫在訊息標題） <span class="auto-tag" data-tag-for="periodLabel" hidden>自動</span>
             <input name="periodLabel" placeholder="選日期後自動產生，也可自己改" data-auto>
@@ -132,17 +136,15 @@
             <input name="billAmount" inputmode="numeric" placeholder="填總度數後自動帶入" data-auto>
           </label>
         </div>
-        <p class="hint" id="chargeHint" hidden>＝ 總度數 × 你設定的每度價格，各房合計剛好等於這個金額。</p>
         <p class="hint" id="billAmountHint"></p>
-        <div id="capCheck" class="subcard" hidden>
-          <h3>合法上限檢查：台電帳單</h3>
-        </div>
+        <p class="hint" id="chargeHint" hidden>＝ 總度數 × 你設定的每度價格，各房合計剛好等於這個金額。</p>
       </section>
 
       <section class="card" id="step3" hidden>
         <h2 class="step-head"><span class="step-num" aria-hidden="true">3</span>抄各房電表</h2>
-        <p class="lead">每間房一張卡，填上期和本期讀數，度數會自動算。房間數不限，可隨時加減。</p>
+        <p class="lead">每間房一列，填上期和本期讀數，度數會自動算。房間數不限，可隨時加減。</p>
         <div id="rooms"></div>
+        <div id="billBar" class="bill-bar" hidden></div>
         <button type="button" id="addRoom" class="secondary wide">＋ 再加一間</button>
         <div class="public">
           <label>公共用電度數 <span class="auto-tag" data-tag-for="publicKwh" hidden>自動</span>
@@ -157,12 +159,11 @@
   </main>
 
   <footer>
-    <p><strong>法規提醒：</strong>依內政部「住宅租賃定型化契約應記載及不得記載事項」（113年7月15日起適用於新簽租約），以度數計費者，每度電費不得超過該租賃標的電費單之當期每度平均電價；113年7月15日前已簽訂之租約不溯及適用。</p>
     <p><strong>免責聲明：</strong>本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。</p>
     <p>資料只在你的瀏覽器中計算，不會上傳。</p>
     <p id="rateSource"></p>
   </footer>
 
-  <script type="module" src="src/app.js?v=20261213-2008"></script>
+  <script type="module" src="src/app.js?v=20261214-1314"></script>
 </body>
 </html>

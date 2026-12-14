@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FBF6EE">
+  <meta name="format-detection" content="telephone=no">
+  <title>房東收的電費算對了嗎？房客電費核對｜每度電費・公電分攤・台電平均</title>
+  <meta name="description" content="房客免費核對電費：輸入房東這期收的金額、你的用電度數（和公電分攤），選每度固定價或照台電費率（沒有整棟帳單也能估算），馬上算出應收多少、差多少；不相符時一鍵傳一則有禮貌的訊息給房東。">
+  <link rel="stylesheet" href="styles.css?v=20261214-1314">
+  <!-- Cache-busting: `npm run bump` rewrites every ?v= on each deploy; test/assets.test.js checks they agree. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "./src/calc.js": "./src/calc.js?v=20261214-1314",
+      "./src/checker.js": "./src/checker.js?v=20261214-1314",
+      "./src/dom.js": "./src/dom.js?v=20261214-1314",
+      "./src/form.js": "./src/form.js?v=20261214-1314",
+      "./src/history.js": "./src/history.js?v=20261214-1314",
+      "./src/message.js": "./src/message.js?v=20261214-1314",
+      "./src/period.js": "./src/period.js?v=20261214-1314",
+      "./src/rates.js": "./src/rates.js?v=20261214-1314",
+      "./src/share.js": "./src/share.js?v=20261214-1314"
+    }
+  }
+  </script>
+</head>
+<body class="checker">
+  <header class="masthead">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M6 22 24 7l18 15v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3Z" fill="#1F6F5C"/>
+        <path d="M26.5 15 17 28h6.5l-2 10 9.5-13.5h-6.5Z" fill="#F5B041"/>
+      </svg>
+      <div>
+        <h1>房東收的電費，算對了嗎？</h1>
+        <p class="tagline">房客 30 秒自己查，有憑有據好開口</p>
+      </div>
+    </div>
+    <ul class="trust" aria-label="特色">
+      <li>免費・免註冊</li><li>資料不上傳</li><li>依台電費率</li>
+    </ul>
+  </header>
+
+  <main>
+    <form id="checkForm" autocomplete="off" novalidate>
+      <section class="card" id="cStep1">
+        <h2 class="step-head"><span class="step-num" aria-hidden="true">1</span>房東這期收你多少</h2>
+        <div class="row">
+          <label>房東收的電費 NT$<input name="charged" inputmode="numeric" placeholder="例：1300"></label>
+          <label>你的電表用了幾度<input name="usage" inputmode="numeric" placeholder="例：250"></label>
+        </div>
+        <label>公電分攤度數 <small class="optional">（選填，房東有另外算公電才填）</small>
+          <input name="publicKwh" inputmode="decimal" placeholder="例：10">
+        </label>
+        <p class="hint">度數 ＝ 你房間電表「本期讀數 − 上期讀數」，房東的收費單上通常有寫。</p>
+      </section>
+
+      <section class="card" id="cStep2">
+        <h2 class="step-head"><span class="step-num" aria-hidden="true">2</span>房東怎麼算每度電費</h2>
+        <div class="choices two">
+          <label class="choice"><input type="radio" name="mode" value="price" checked><span>每度固定價<br><small>例如每度 5 元</small></span></label>
+          <label class="choice"><input type="radio" name="mode" value="taipower"><span>照台電費率<br><small>有帳單照平均，沒有就估算</small></span></label>
+        </div>
+        <div id="priceRow">
+          <label>每度收 NT$<input name="price" inputmode="decimal" placeholder="例：5"></label>
+        </div>
+        <div class="row" id="periodRow">
+          <label>抄表週期
+            <select name="months">
+              <option value="2" selected>雙月（兩個月一期）</option>
+              <option value="1">單月</option>
+            </select>
+          </label>
+          <label>季別
+            <select name="season">
+              <option value="nonSummer">非夏月（10/1–5/31）</option>
+              <option value="summer">夏月（6/1–9/30）</option>
+            </select>
+          </label>
+        </div>
+        <div class="subcard" id="billBlock">
+          <h3 id="billHead">台電帳單 <small class="optional">（選填）</small></h3>
+          <p class="hint" id="billHint"></p>
+          <div class="row">
+            <label>帳單總度數<input name="totalKwh" inputmode="numeric" placeholder="不知道可留白"></label>
+            <label>帳單金額 NT$ <span class="auto-tag" data-tag-for="billAmount" hidden>估算</span>
+              <input name="billAmount" inputmode="numeric" placeholder="不知道可留白" data-auto>
+            </label>
+          </div>
+        </div>
+      </section>
+    </form>
+
+    <section class="card" id="checkResult" aria-live="polite"></section>
+
+    <section class="card landlord-cta">
+      <h2>你是房東？</h2>
+      <p class="lead">照台電帳單平均分，各房加起來剛好等於帳單，一鍵傳 LINE 給每位房客。</p>
+      <a class="btn primary wide" id="toolLink" href="./">免費分攤電費工具 →</a>
+    </section>
+  </main>
+
+  <footer>
+    <p><strong>免責聲明：</strong>本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。</p>
+    <p>資料只在你的瀏覽器中計算，不會上傳。</p>
+    <p id="rateSource"></p>
+  </footer>
+
+  <script type="module" src="src/check.js?v=20261214-1314"></script>
+</body>
+</html>

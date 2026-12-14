@@ -7,7 +7,7 @@ Each one is a direction, not a spec yet. Grill it, then write a spec, before bui
 |---|---|---|---|
 | 5 | Meter photo recognition | **Paid feature** | **Paused** (Arlo, 2026-12-14) |
 | 6 | Calendar billing periods with history | Retention | Built (free) |
-| 7 | Tenant-first overcharge checker | **Traffic entry** | Planned |
+| 7 | Tenant-first overcharge checker | **Traffic entry** | Built (free) |
 
 ## 5. Meter photo recognition (paid) — paused
 **Paused by Arlo on 2026-12-14.** On-device OCR needs a ~15 MB model, too heavy for a page opened from
@@ -46,9 +46,29 @@ with explicit consent.
 ## 7. Tenant-first overcharge checker (traffic entry)
 - A page for tenants: enter the per-kWh price you are charged plus your building's Taipower bill (or
   just total kWh, using the progressive-rate estimate). It answers whether the price is over the legal cap
-  (當期每度平均電價) and by how much, and shows the same compliance / over-cap stamp as the receipt.
+  (當期每度平均電價) and by how much, and says so in plain text (a clear warning when over).
 - Traffic entry: tenants search for "電費 每度 合法" far more often than landlords look for a splitter.
   The result invites them to send the landlord this tool, which brings landlords in.
-- Reuses `calc.js` (progressive charge, cap) and the receipt + stamp UI; no new maths.
+- Reuses `calc.js` (progressive charge, cap) and the receipt UI; no new maths.
 - Open questions: tone (inform, not accuse); lease-date caveat (only leases signed on or after 113-07-15);
   a standalone URL for SEO, and how to share it.
+
+**Built (free), decisions taken:**
+- Standalone page `check.html`, linked from the landlord page header and every tenant bill link; it links
+  back to the splitter.
+- Arlo (2026-12-14) repositioned it: **verify the landlord's amount**, not hunt for the legal cap.
+  Inputs: amount charged, own kWh, optional public-share kWh, and the landlord's method: a fixed per-kWh
+  price, or Taipower rates. No lease-date question.
+- Arlo (later 2026-12-14): tenants usually don't know the whole meter's bill, so it is optional in both modes.
+  Taipower mode: bill kWh + amount → the bill's average; bill kWh only → amount estimated on the progressive
+  rates (labelled 估算) until typed; no bill → the tenant's own billed kWh on the progressive rates (估算,
+  tier lines shown, with a note that the real average is usually higher because the whole meter reaches
+  higher tiers). A bill amount without its kWh is an error.
+- Result is instant: expected = (own + public kWh) × price (or × bill ÷ total kWh), the difference in NT$,
+  and 相符／不相符 (within NT$1 counts as a match: rounding). Receipt UI with two bars (charged vs expected).
+- Legal cap vs the Taipower average is secondary: a closed 「參考」 section under the result, shown only when
+  the real bill (kWh and amount) is entered; never from an estimate, and it never changes the verdict. No compliance stamp anywhere.
+- Polite LINE message only on a mismatch: shows the working, asks, offers "如果是我算錯了"; on an
+  undercharge it just lets the landlord know. Links this check and the free splitter.
+- Shareable: inputs travel in the URL fragment (`check.html#c=2&…`), recomputed on open, never sent to a
+  server. Links from the earlier version (`#c=1`) are not read.

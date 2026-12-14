@@ -1,5 +1,7 @@
 /* Warm paper + deep teal (trust) + amber (electricity). Big type for older landlords; no web fonts so
-   the LINE in-app browser paints instantly. Nothing depends on hover. */
+   the LINE in-app browser paints instantly. Nothing depends on hover.
+   Below the header the page is one continuous flow on cream paper: no section boxes, hierarchy comes
+   from big headings, whitespace and type size (Arlo). Focus rings are teal, never an orange outline. */
 :root {
   --paper: #FBF6EE; --card: #fff; --ink: #2B2620; --muted: #6B6158; --line: #E8DDCC;
   --brand: #1F6F5C; --brand-ink: #165546; --brand-soft: #E5F1EC;
@@ -57,34 +59,36 @@ h1 { font-size: 1.55rem; margin: 0; letter-spacing: .02em; }
 .progress li[aria-current="step"] .label { color: var(--ink); font-weight: 700; }
 .progress li.locked a { pointer-events: none; opacity: .55; }
 
-/* ── Cards & type ───────────────────────────────────── */
+/* ── Sections: continuous flow, no boxes ────────────── */
 .card {
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 18px 16px; margin: 14px 0; box-shadow: 0 1px 0 rgba(43, 38, 32, .04), 0 6px 18px -12px rgba(43, 38, 32, .18);
-  scroll-margin-top: 80px;
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  padding: 0; margin: 44px 0 0; scroll-margin-top: 84px;
 }
-h2 { font-size: 1.22rem; margin: 0 0 4px; }
-h3 { font-size: 1.02rem; margin: 14px 0 6px; }
-.step-head { display: flex; align-items: center; gap: 10px; }
+main > .card:first-child, form > .card:first-child { margin-top: 28px; }
+h2 { font-size: 1.62rem; line-height: 1.3; margin: 0 0 6px; font-weight: 800; letter-spacing: .01em; }
+h3 { font-size: 1.12rem; margin: 26px 0 6px; font-weight: 800; color: var(--brand-ink); }
+.step-head { display: flex; align-items: center; gap: 12px; }
 .step-num {
-  display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%;
-  background: var(--brand); color: #fff; font-size: 1.05rem;
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--brand); color: #fff; font-size: 1.15rem; font-weight: 800;
 }
-.lead { color: var(--muted); margin: 0 0 12px; }
+.lead { color: var(--muted); font-size: 1.02rem; margin: 0 0 16px; }
 .hint { color: var(--muted); font-size: .9rem; margin: 6px 0; }
 .hint:empty { display: none; }
-.subcard { background: #FCF9F4; border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px 12px; margin-top: 14px; }
+/* A sub-group inside a step: a teal rule on the left instead of a box. */
+.subcard { border-left: 3px solid var(--brand-soft); padding: 0 0 2px 14px; margin-top: 22px; }
+.subcard h3 { margin-top: 4px; }
 
 /* ── Inputs ─────────────────────────────────────────── */
 label { display: block; font-size: .95rem; margin: 10px 0; font-weight: 600; }
 input, select {
   display: block; width: 100%; font: inherit; font-size: 18px; font-weight: 400; color: var(--ink);
   min-height: 50px; padding: 10px 12px; margin-top: 4px;
-  border: 1.5px solid #D9CCB8; border-radius: 12px; background: #fff; -webkit-appearance: none; appearance: none;
+  border: 1.5px solid #DDD0BC; border-radius: 14px; background: #fff; -webkit-appearance: none; appearance: none;
 }
 select { background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 34px; }
-input:not([type="radio"]):focus, select:focus { outline: 3px solid var(--amber); outline-offset: 1px; border-color: var(--brand); }
+input:not([type="radio"]):focus, select:focus { outline: 3px solid rgba(31, 111, 92, .28); outline-offset: 1px; border-color: var(--brand); }
 input[readonly] { background: #F7F2EA; }
 input.auto { background: var(--ok-soft); color: var(--brand-ink); border-color: #B9D8CC; }
 .auto-tag { display: inline-block; font-size: .72rem; font-weight: 600; padding: 0 8px; border-radius: 999px; background: var(--brand); color: #fff; vertical-align: 2px; }
@@ -98,7 +102,7 @@ input.auto { background: var(--ok-soft); color: var(--brand-ink); border-color: 
 .choices.two { grid-template-columns: 1fr 1fr; }
 .choice {
   display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px; font-weight: 400;
-  border: 2px solid var(--line); border-radius: 14px; background: #fff; cursor: pointer;
+  border: 2px solid var(--line); border-radius: 16px; background: #fff; cursor: pointer;
 }
 .choice.big { padding: 14px; }
 .choice input { width: 22px; height: 22px; min-height: 0; flex: none; margin: 3px 0 0; padding: 0; accent-color: var(--brand); -webkit-appearance: auto; appearance: auto; }
@@ -111,33 +115,50 @@ input.auto { background: var(--ok-soft); color: var(--brand-ink); border-color: 
 .choice:has(input:focus-visible) { box-shadow: 0 0 0 3px rgba(31, 111, 92, .25); }
 .pill { font-style: normal; font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--amber); color: var(--ink); vertical-align: 2px; }
 
-/* Room entry */
-.room { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0 10px; align-items: end; padding: 10px 12px 8px; margin: 10px 0; border-radius: 14px; background: #FCF9F4; border: 1px solid var(--line); border-left: 6px solid var(--room-color, var(--brand)); }
-.room > label:first-child { grid-column: 1 / 3; }
-.room label { margin: 4px 0; }
-.room .remove { grid-column: 3; grid-row: 1; align-self: start; }
-.room .kwh { grid-column: 1 / -1; margin: 4px 0 0; font-size: .92rem; color: var(--brand-ink); font-weight: 600; min-height: 1.4em; }
-.public { margin-top: 18px; border-top: 1px dashed var(--line); padding-top: 4px; }
+/* Room rows: colour dot + name, readings underneath, dotted rule between rooms. No boxes. */
+#rooms { margin-top: 4px; }
+.room {
+  display: grid; grid-template-columns: 14px 1fr 1fr auto; gap: 0 12px; align-items: end;
+  padding: 12px 0 10px; border-bottom: 1.5px dotted #D9CCB8;
+}
+.room-dot { grid-column: 1; grid-row: 1; align-self: end; margin-bottom: 22px; width: 14px; height: 14px; border-radius: 50%; background: var(--room-color, var(--brand)); }
+.room > label { margin: 4px 0; }
+.room > label:nth-of-type(1) { grid-column: 2 / 4; grid-row: 1; }
+.room > label:nth-of-type(2) { grid-column: 2; grid-row: 2; }
+.room > label:nth-of-type(3) { grid-column: 3; grid-row: 2; }
+.room .remove { grid-column: 4; grid-row: 1; align-self: end; margin-bottom: 4px; }
+.room .kwh { grid-column: 2 / -1; margin: 6px 0 0; font-size: 1rem; color: var(--brand-ink); font-weight: 800; min-height: 1.4em; }
+.public { margin-top: 26px; }
+
+/* Step 3 proportion bar: how the bill's kWh splits between rooms and public use. */
+.bill-bar { margin: 26px 0 4px; }
+.bill-bar-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; font-weight: 700; color: var(--muted); }
+.bill-bar-head strong { font-size: 1.5rem; color: var(--ink); font-weight: 800; }
+.bar { display: flex; height: 28px; border-radius: 999px; overflow: hidden; background: var(--line); gap: 2px; }
+.bar span { display: block; min-width: 3px; }
+.bar-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--muted); list-style: none; padding: 0; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.bar-legend .swatch { border-radius: 50%; }
 
 /* ── Buttons ────────────────────────────────────────── */
 button, .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  font: inherit; font-size: 1.02rem; font-weight: 700; min-height: 50px; padding: 10px 16px;
-  border-radius: 14px; border: 0; cursor: pointer; text-decoration: none; -webkit-tap-highlight-color: transparent;
+  font: inherit; font-size: 1.02rem; font-weight: 700; min-height: 52px; padding: 10px 22px;
+  border-radius: 999px; border: 0; cursor: pointer; text-decoration: none; -webkit-tap-highlight-color: transparent;
 }
 button:disabled { opacity: .45; cursor: not-allowed; }
-.primary { background: var(--brand); color: #fff; }
+button:focus-visible, .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(31, 111, 92, .35); }
+.primary { background: var(--brand); color: #fff; box-shadow: 0 6px 14px -8px rgba(22, 85, 70, .7); }
 .primary:active { background: var(--brand-ink); }
-.secondary { background: #F1E9DC; color: var(--ink); }
-.secondary:active { background: #E6DBC9; }
-.wide { width: 100%; margin-top: 6px; }
-.line-btn { background: var(--line-green); color: #fff; }
-.remove { background: transparent; color: var(--muted); min-height: 44px; width: 44px; padding: 0; }
+.secondary { background: #fff; color: var(--brand-ink); box-shadow: inset 0 0 0 1.5px #D9CCB8; }
+.secondary:active { background: var(--brand-soft); }
+.wide { width: 100%; margin-top: 10px; }
+.line-btn { background: var(--line-green); color: #fff; box-shadow: 0 6px 14px -8px rgba(6, 122, 56, .7); }
+.remove { background: transparent; color: var(--muted); min-height: 44px; width: 44px; padding: 0; box-shadow: none; }
 .icon, .empty-icon, .inline-icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .icon { width: 20px; height: 20px; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .btn-row > * { flex: 1 1 120px; }
-.btn-row > .line-btn { flex-basis: 100%; font-size: 1.1rem; }
+.btn-row > .line-btn { flex-basis: 100%; font-size: 1.15rem; min-height: 58px; }
 .copy-status { min-height: 1.4em; font-size: .9rem; color: var(--brand-ink); font-weight: 600; margin: 6px 0 0; }
 
 /* ── Results ────────────────────────────────────────── */
@@ -147,12 +168,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .errors-box p { margin: 0; font-weight: 700; }
 .errors { padding-left: 1.2em; margin: 6px 0 0; color: var(--amber-ink); }
 
-.banner { border-radius: 14px; padding: 14px; margin: 12px 0; border-left: 6px solid; }
-.banner .banner-title { display: block; font-size: 1.08rem; margin-bottom: 4px; }
-.banner.warn { background: var(--amber-soft); border-color: var(--amber); color: var(--amber-ink); }
-.banner.ok { background: var(--ok-soft); border-color: var(--brand); color: var(--brand-ink); }
-.banner button { margin-top: 10px; width: 100%; }
-.banner.warn button { background: var(--amber); color: var(--ink); }
 
 
 .stack { display: flex; height: 22px; border-radius: 999px; overflow: hidden; margin: 18px 0 6px; background: var(--line); }
@@ -167,15 +182,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 
 /* Progressive tier staircase */
-.tiers { margin: 8px 0; }
+.tiers { margin: 32px 0 0; padding-top: 6px; border-top: 1px solid var(--line); font-size: .92rem; }
+.tiers > summary { color: var(--muted); font-weight: 600; font-size: .92rem; }
 .tier-chart { width: 100%; height: auto; display: block; overflow: visible; }
 .tier-chart text { font-size: 13px; fill: var(--muted); font-family: inherit; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; }
 .tier-chart .rate-label { fill: var(--ink); font-weight: 700; font-size: 14px; }
 .tier-chart .axis { stroke: #CFC3B1; stroke-width: 1; }
-.tier-chart .avg-line { stroke: var(--brand); stroke-width: 2; stroke-dasharray: 6 4; }
-.tier-chart .avg-text { fill: var(--brand-ink); font-weight: 700; }
-.tier-chart .price-line { stroke: #C2410C; stroke-width: 2.5; }
-.tier-chart .price-text { fill: #9A3412; font-weight: 700; }
 .tier-chart .t0 { fill: #FCE7B6; } .tier-chart .t1 { fill: #F9D58A; } .tier-chart .t2 { fill: #F5B041; }
 .tier-chart .t3 { fill: #E8912F; } .tier-chart .t4 { fill: #D46F22; } .tier-chart .t5 { fill: #B8521A; }
 .tier-caption { font-size: .88rem; color: var(--muted); margin: 4px 0 0; }
@@ -191,28 +203,33 @@ th:first-child, td:first-child { text-align: left; }
 th { color: var(--muted); font-weight: 600; }
 .total-row td { font-weight: 700; }
 
-/* Per-room share */
-.room-share { border: 1px solid var(--line); border-top: 6px solid var(--room-color, var(--brand)); border-radius: 14px; padding: 12px 14px; margin: 12px 0; background: #fff; }
+/* Per-room share: the main thing the landlord does with the result */
+.share-panel { margin: 32px 0 0; padding-top: 18px; border-top: 4px solid var(--line-green); }
+.share-title { margin: 0 0 6px; font-size: 1.6rem; font-weight: 800; color: var(--ink); }
+.share-kwh { margin: 2px 0 0; font-size: .84rem; color: var(--muted); }
+.room-share { padding: 16px 0 14px; margin: 0; border-bottom: 1.5px dotted #D9CCB8; }
+.room-share .share-head .name { display: inline-flex; align-items: center; gap: 10px; }
+.room-share .share-head .name::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--room-color, var(--brand)); flex: none; }
 .room-share .share-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; font-size: 1.08rem; margin: 0; }
-.room-share .share-head .money { font-size: 1.4rem; white-space: nowrap; }
+.room-share .share-head .money { font-size: 2.4rem; font-weight: 800; white-space: nowrap; letter-spacing: -.01em; }
 .room-share details { margin: 6px 0 0; }
 textarea { width: 100%; min-height: 200px; font: inherit; font-size: 15px; line-height: 1.55; padding: 10px; border: 1.5px solid #D9CCB8; border-radius: 12px; background: #FCF9F4; color: var(--ink); }
 .room-link { font-size: 13px; min-height: 40px; color: var(--muted); margin-top: 8px; }
-.combined { border-top: 1px dashed var(--line); margin-top: 20px; padding-top: 6px; }
+.combined { margin-top: 30px; }
 
 /* ── Tenant view ────────────────────────────────────── */
-.tenant { padding-top: 22px; }
+.tenant { padding-top: 0; }
 .split-viz { margin: 10px 0 14px; }
 .split-viz .meter { height: 16px; }
 .verified .inline-icon { width: 1em; height: 1em; vertical-align: -2px; margin-right: 4px; stroke-width: 2.5; }
-.verified { background: var(--ok-soft); color: var(--brand-ink); border-radius: 12px; padding: 10px 12px; font-size: .9rem; }
+.verified { color: var(--brand-ink); border-left: 3px solid var(--brand); padding: 2px 0 2px 12px; font-size: .9rem; margin: 18px 0; }
 .tenant a { color: var(--brand-ink); font-weight: 600; }
 
 /* ── Receipt (result + tenant page) ───────────────────
    Monospace till-roll paper with serrated top and bottom edges (CSS mask); the shadow sits on a wrapper
    because a mask clips its own element's filter. */
-#results.card { background: transparent; border: 0; box-shadow: none; padding: 6px 0; }
-.receipt-wrap { filter: drop-shadow(0 6px 10px rgba(43, 38, 32, .16)); margin: 14px 0; }
+#results.card { padding: 0; }
+.receipt-wrap { filter: drop-shadow(0 8px 14px rgba(43, 38, 32, .16)); margin: 20px 0; }
 .receipt {
   --tooth: 12px;
   position: relative; background: #FFFEFB; color: #24201B; padding: 26px 18px 30px;
@@ -239,48 +256,34 @@ dl.summary dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: a
 .room-card { padding: 10px 0; border-bottom: 1px dotted #CFC3B1; }
 .room-card .top { display: flex; align-items: baseline; gap: 6px; }
 .room-card .name { font-weight: 700; font-size: 1.02rem; overflow-wrap: anywhere; display: inline-flex; align-items: baseline; gap: 6px; }
-.room-card .name .swatch { width: 10px; height: 10px; margin: 0; border-radius: 2px; background: var(--room-color); flex: none; }
+.room-card .name .swatch { width: 12px; height: 12px; margin: 0; border-radius: 50%; background: var(--room-color); flex: none; align-self: center; }
 .leader { flex: 1; min-width: 12px; border-bottom: 2px dotted #CFC3B1; transform: translateY(-4px); }
-.room-card .money { font-size: 1.45rem; font-weight: 800; white-space: nowrap; }
+.room-card .money { font-size: 1.7rem; font-weight: 800; white-space: nowrap; }
 .room-card .pct { color: var(--muted); }
 .room-card .meter-key, .room-card .formula { font-size: .78rem; color: var(--muted); margin: 2px 0 0; overflow-wrap: anywhere; }
 .receipt .meter { height: 8px; border-radius: 2px; margin: 6px 0 2px; }
-.receipt .stack { height: 16px; border-radius: 3px; margin: 8px 0 6px; }
+.receipt .stack { height: 22px; border-radius: 999px; margin: 10px 0 8px; gap: 2px; }
 .hero { position: relative; margin-top: 12px; padding: 12px 0 4px; border-top: 3px double #24201B; }
 .hero-label { margin: 0; font-weight: 700; letter-spacing: .1em; }
-.hero-amount { font-size: 2.6rem; font-weight: 800; line-height: 1.1; margin: 0 0 6px; letter-spacing: -.02em; }
-.reconcile { margin: 0; font-size: .8rem; color: var(--muted); max-width: 62%; overflow-wrap: anywhere; }
+.hero-amount { font-size: 3rem; font-weight: 800; line-height: 1.1; margin: 0 0 6px; letter-spacing: -.02em; }
+.reconcile { margin: 0; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
 
-/* Ink stamp: teal for legal, vermilion for over the cap. Pressed on at a tilt, a bit uneven like real ink. */
-.stamp {
-  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
-  width: 116px; height: 116px; border-radius: 50%; padding: 8px; text-align: center;
-  border: 4px double currentColor; transform: rotate(-12deg); opacity: .9;
-  font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-  mix-blend-mode: multiply;
-}
-.hero .stamp { position: absolute; right: -2px; top: 2px; }
-.stamp.legal { color: #1A7A60; }
-.stamp.over { color: #C0392B; transform: rotate(9deg); }
-.stamp-title { font-size: 1.15rem; font-weight: 900; letter-spacing: .12em; border-top: 2px solid; border-bottom: 2px solid; padding: 0 2px; line-height: 1.5; }
-.stamp-sub { font-size: .62rem; font-weight: 700; line-height: 1.25; margin-top: 3px; }
-
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 16px 14px; margin: 14px 0; }
-.section-title { margin: 14px 0 4px; font-size: 1.12rem; }
+.panel { margin: 40px 0 0; padding: 0; }
+.section-title { margin: 0 0 6px; font-size: 1.4rem; font-weight: 800; color: var(--ink); }
 
 /* Tenant receipt */
-.tenant.card { background: transparent; border: 0; box-shadow: none; padding: 6px 0; }
+.tenant.card { padding: 0; }
 .receipt-room { font-family: var(--mono); font-size: 1.05rem; text-align: center; margin: 14px 0 0; }
 .amount { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 10px 0; padding: 10px 0; border-top: 3px double #24201B; border-bottom: 3px double #24201B; font-weight: 700; }
 .amount strong { font-size: 2.8rem; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
 .room-lines { list-style: none; padding: 0; margin: 6px 0 0; font-size: .84rem; }
 .room-lines li { padding: 6px 0; border-bottom: 1px dotted #CFC3B1; overflow-wrap: anywhere; }
 .room-lines li:last-child { border-bottom: 0; }
-.tenant-stamp { display: flex; justify-content: flex-end; margin-top: 8px; }
+.over-warning { margin: 4px 0 10px; padding: 12px 14px; border-left: 6px solid #C0392B; border-radius: 12px; background: #FBEAE7; color: #8E2A1F; font-weight: 700; line-height: 1.5; }
 
 /* ── Billing period & history (item 6) ──────────────── */
-.period { border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px 8px; margin: 0 0 6px; background: #FCF9F4; }
-.period legend { display: flex; align-items: center; gap: 6px; font-weight: 700; padding: 0 6px; }
+.period { border: 0; border-left: 3px solid var(--brand-soft); border-radius: 0; padding: 0 0 2px 14px; margin: 0 0 14px; min-width: 0; }
+.period legend { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.05rem; color: var(--brand-ink); padding: 0; margin-bottom: 2px; }
 .legend-icon, .head-icon { width: 22px; height: 22px; fill: none; stroke: var(--brand); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .head-icon { width: 28px; height: 28px; }
 input[type="date"] { min-height: 48px; }
@@ -302,14 +305,31 @@ input[type="date"] { min-height: 48px; }
 .history-label small { display: block; color: var(--muted); font-weight: 400; }
 .history-list .secondary { min-height: 44px; padding: 0 16px; }
 
+/* ── Tenant checker (item 7) ────────────────────────── */
+.aud-switch { display: inline-block; margin-top: 10px; font-weight: 700; color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; line-height: 44px; }
+.verdict { margin: 12px 0 4px; font-size: 1.12rem; font-weight: 800; line-height: 1.45; }
+.verdict.over, .verdict.under { padding: 12px 14px; border-left: 6px solid #C0392B; border-radius: 12px; background: #FBEAE7; color: #8E2A1F; }
+.verdict.match { color: var(--brand-ink); }
+label small.optional { font-weight: 400; color: var(--muted); }
+#priceRow[hidden] { display: none; }
+.compare { width: 100%; height: auto; display: block; margin: 6px 0; }
+.compare .bar-label { font-size: 13px; font-weight: 700; fill: var(--ink); }
+.compare .bar-value { font-size: 13px; font-weight: 700; fill: var(--ink); font-family: var(--mono); }
+.compare .bar-price { fill: var(--brand); }
+.compare .bar-over { fill: #C0392B; }
+.compare .bar-cap { fill: #9C8C76; }
+.landlord-cta { padding-top: 32px; border-top: 1.5px dotted #D9CCB8; }
+.landlord-cta .lead { margin-bottom: 4px; }
+.tenant-links { line-height: 2.2; }
+
 /* ── Footer ─────────────────────────────────────────── */
-footer { color: var(--muted); font-size: .84rem; margin: 28px 2px 0; border-top: 1px solid var(--line); padding-top: 10px; }
+footer { color: var(--muted); font-size: .84rem; margin: 56px 2px 0; border-top: 1px solid var(--line); padding-top: 14px; }
 
 @media (max-width: 380px) {
   :root { font-size: 16px; }
   .choices.two { grid-template-columns: 1fr; }
   .progress .label { font-size: .7rem; }
-  .hero-amount { font-size: 2.2rem; }
-  .stamp { width: 96px; height: 96px; }
+  .hero-amount { font-size: 2.4rem; }
+  h2 { font-size: 1.42rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

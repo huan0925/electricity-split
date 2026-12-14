@@ -94,24 +94,23 @@ test('season picker shows only for seasonal custom prices (and always in Taipowe
   choose('mode', 'custom');
 });
 
-test('custom step 2: charge total in the kWh row, Taipower bill in its own labelled cap-check block', () => {
+test('custom step 2: charge total in the kWh row; no Taipower bill field and no cap-check block', () => {
   assert.equal($('#step2Title').textContent, '用電度數與應收總額');
   assert.ok(shown('#chargeField'));
   assert.ok($('[name="chargeAmount"]').readOnly);
   assert.equal($('[name="chargeAmount"]').closest('.row').id, 'kwhRow');
-  assert.ok(shown('#capCheck'));
-  assert.equal($('[name="billAmount"]').closest('#capCheck'), $('#capCheck'));
-  assert.equal($('#billAmountHint').parentElement.id, 'capCheck');
-  assert.match($('#capCheck h3').textContent, /合法上限檢查：台電帳單/);
-  assert.match($('#billAmountLabel').textContent, /台電帳單金額 NT\$（只用來檢查上限）/);
-  assert.match($('#billAmountHint').textContent, /不影響各房收費/);
+  assert.equal($('#capCheck'), null);
+  assert.equal(shown('#billAmountField'), false);
+  assert.equal(shown('#billAmountHint'), false);
+  assert.doesNotMatch($('#step1').textContent + $('#step2').textContent, /合法|上限/);
 });
 
-test('Taipower step 2 is unchanged: bill amount back beside total kWh, no charge field or cap block', () => {
+test('Taipower step 2: bill amount beside total kWh, no charge field', () => {
   choose('mode', 'taipower');
   assert.equal(shown('#customFields'), false);
   assert.equal(shown('#chargeField'), false);
-  assert.equal(shown('#capCheck'), false);
+  assert.ok(shown('#billAmountField'));
+  assert.ok(shown('#billAmountHint'));
   assert.equal($('#step2Title').textContent, '台電帳單');
   assert.equal($('#billAmountLabel').textContent, '帳單金額 NT$');
   const row = $('#kwhRow');
@@ -152,8 +151,12 @@ test('each room gets its own LINE message and link, and the combined message sta
   assert.match(msg, /^115年10–11月 電費：B\n應繳：\$624/);
   assert.doesNotMatch(msg, /\$510|\$681/);
   const link = b.querySelector('.room-link').value;
-  assert.ok(link.startsWith('https://example.test/#v=1&'));
+  assert.ok(link.startsWith('https://example.test/#v=2&'));
   assert.ok(msg.includes(`明細：${link}`));
+  // The building bill stays with the landlord: not in the tenant's message, not in their link.
+  assert.doesNotMatch(msg, /1,815|800 度|台電帳單：|平均電價：/);
+  assert.doesNotMatch(link, /[?&#](tb|tk)=/);
+  assert.match(msg, /^每度電價：2\.2688 元/m);
   assert.ok($('#lineAll').value.includes('【A】$510'));
 
   [...b.querySelectorAll('button')].find((x) => x.textContent.includes('複製訊息')).click();
@@ -176,9 +179,12 @@ test('result visuals: step 4 current, big total, usage bar, room cards with shar
   assert.notEqual(cards[0].style.getPropertyValue('--room-color'), cards[1].style.getPropertyValue('--room-color'));
   const chart = $('.tier-chart');
   assert.equal(chart.querySelectorAll('rect').length, 3); // 240 + 420 + 140 kWh
-  assert.match(chart.getAttribute('aria-label'), /240 度 × 1\.78 元，420 度 × 2\.26 元，140 度 × 3\.13 元；平均每度 2\.2688 元/);
-  assert.ok(chart.querySelector('.avg-line'));
-  assert.equal(chart.querySelector('.price-line'), null); // no landlord price in Taipower mode
+  assert.equal(chart.getAttribute('aria-label'), '台電累進費率階梯圖：240 度 × 1.78 元，420 度 × 2.26 元，140 度 × 3.13 元。');
+  assert.equal(chart.querySelector('.avg-line'), null); // no average-price line
+  assert.equal(chart.querySelector('.price-line'), null);
+  // Arlo 2026-12-14: no average-price row, no legal cap row on the receipt
+  assert.doesNotMatch(results(), /每度平均電價|上限|估算值/);
+  assert.match(results(), /台電帳單金額\$1,815/);
 });
 
 // Arlo: step 3 is a plain list of room cards (the house cross-section capped rooms per floor).
@@ -197,14 +203,39 @@ test('step 3: every room is its own visible card with colour, readings, kWh and 
   assert.equal($('[name="publicKwh"]').value, '75');
 });
 
-test('result is a receipt with a compliance stamp in Taipower mode', () => {
+// Arlo's redesign: room rows carry a colour dot, and step 3 shows the bill's kWh as one proportion bar.
+test('step 3: each room row has a colour dot and the bill proportion bar splits total kWh into rooms + public', () => {
+  const dots = [...doc.querySelectorAll('#rooms .room .room-dot')];
+  assert.equal(dots.length, 3);
+  const bar = $('#billBar');
+  assert.equal(bar.hidden, false);
+  assert.match(bar.querySelector('.bill-bar-head').textContent, /800 度/);
+  assert.equal(bar.querySelectorAll('.bar span').length, 4); // 3 rooms + public
+  assert.equal(bar.querySelector('.bar').getAttribute('aria-label'), '帳單 800 度：A 200 度，B 250 度，C 275 度，公共 75 度');
+  assert.equal(bar.querySelector('.bar span').style.width, '25%');
+});
+
+// Arlo: no compliance stamp; per-room LINE sharing comes right after the receipt; the Taipower tier
+// calculation is supplementary, collapsed at the end.
+test('result: receipt without a stamp, then the per-room LINE section, Taipower tiers collapsed last', () => {
   const receipt = $('#results .receipt');
   assert.ok(receipt);
   assert.ok(receipt.querySelector('.hero-amount'));
   assert.equal(receipt.querySelectorAll('.room-card').length, 3);
-  const st = receipt.querySelector('.stamp');
-  assert.ok(st.classList.contains('legal'));
-  assert.match(st.textContent, /合法收費.*依台電均價・未加價/);
+  assert.equal(doc.querySelector('.stamp'), null);
+  assert.equal($('.banner.warn'), null);
+  const sections = [...$('#results').children];
+  const at = (sel) => sections.findIndex((el) => el.matches(sel));
+  assert.equal(at('.share-panel'), at('.receipt-wrap') + 1, 'LINE section directly after the receipt');
+  assert.equal($('.share-panel h3').textContent, '傳給每位房客');
+  const tiers = $('#results > details.tiers');
+  assert.ok(tiers, 'tier calculation is a collapsible <details>');
+  assert.equal(tiers.open, false);
+  assert.equal(sections.at(-1), tiers, 'tier calculation is last');
+  assert.match(tiers.querySelector('summary').textContent, /^參考：台電帳單怎麼算出來的/);
+  const room = $('.room-share');
+  assert.equal(room.querySelector('a.line-btn').textContent, '用 LINE 傳給 A');
+  assert.match(room.querySelector('.share-kwh').textContent, /自用 200 度 ＋ 公共 25 度/);
 });
 
 test('LINE buttons open LINE share with exactly the copied message', () => {
@@ -216,14 +247,50 @@ test('LINE buttons open LINE share with exactly the copied message', () => {
   assert.equal(new URL($('.combined a.line-btn').href).searchParams.get('text'), $('#lineAll').value);
 });
 
+/** Clicks a LINE button; returns whether the link's own navigation was cancelled. */
+function clickLine(a) {
+  let prevented = null;
+  const spy = (e) => { prevented = e.defaultPrevented; e.preventDefault(); }; // jsdom cannot navigate
+  doc.addEventListener('click', spy, { once: true });
+  a.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  return prevented;
+}
+
+test('on a phone, LINE buttons open the share sheet with the message (Web Share API)', async () => {
+  const shared = [];
+  window.matchMedia = (q) => ({ matches: q === '(pointer: coarse)' });
+  window.navigator.share = async (data) => { shared.push(data); };
+  try {
+    const card = doc.querySelectorAll('#results .room-share')[1];
+    assert.equal(clickLine(card.querySelector('a.line-btn')), true, 'no new tab to LINE\'s web page');
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(shared, [{ text: card.querySelector('textarea').value }]);
+  } finally {
+    delete window.matchMedia;
+    delete window.navigator.share;
+  }
+});
+
+test('on a desktop, LINE buttons follow line.me/R/share in a new tab', () => {
+  window.navigator.share = async () => { throw new Error('must not be called'); };
+  try {
+    const a = $('.room-share a.line-btn');
+    assert.equal(a.getAttribute('target'), '_blank');
+    assert.equal(clickLine(a), false);
+  } finally {
+    delete window.navigator.share;
+  }
+});
+
 test('bill amount auto-fills from total kWh, follows season and months, and can be overridden', () => {
   const bill = $('[name="billAmount"]');
   type(bill, '');
   assert.equal(bill.value, '1815'); // 800 kWh, 雙月, 非夏月
   assert.ok(bill.classList.contains('auto'));
   assert.equal($('[data-tag-for="billAmount"]').hidden, false);
-  assert.match(results(), /帳單金額（累進費率估算）/);
-  assert.match($('#lineAll').value, /約 \$1,815（依累進費率估算/);
+  assert.doesNotMatch(results(), /累進費率估算|估算值|台電帳單金額\$/); // no estimate line or amount row
+  assert.match($('#lineAll').value, /^台電帳單：800 度（雙月・非夏月）$/m);
+  assert.doesNotMatch($('#lineAll').value, /約 \$|依累進費率估算|每度平均電價：/);
 
   const season = $('[name="season"]');
   season.value = 'summer';
@@ -284,73 +351,57 @@ test('entering public kWh without a total derives the total and the bill, and st
   assert.equal(pub.value, '75');
 });
 
-test('custom year-round overcharge shows the warning numbers', () => {
+test('custom year-round price over the average: no warning, no cap, no bill amount', () => {
   choose('mode', 'custom');
   assert.equal($('#customFields').hidden, false);
   type($('[name="flat"]'), '5');
-  // 800 kWh × $5 = $4,000 is what the rooms pay; the $1,815 Taipower bill is only the cap
+  // 800 kWh × $5 = $4,000 is what the rooms pay; the $1,815 Taipower bill is internal only
   assert.equal($('[name="chargeAmount"]').value, '4000');
   assert.equal($('[data-tag-for="chargeAmount"]').hidden, false);
   assert.equal($('[name="billAmount"]').value, '1815');
   assert.match(results(), /本期應收總額800 度 × 5 元 = \$4,000/);
-  assert.match(results(), /台電帳單金額（檢查上限用）\$1,815/);
-  assert.match(results(), /合計 \$4,000 ＝ 800 度 × 5 元 = \$4,000（台電帳單 \$1,815，差額 \+\$2,185）/);
+  assert.match(results(), /合計 \$4,000 ＝ 800 度 × 5 元 = \$4,000/);
   assert.match($('#lineAll').value, /^應收總額：800 度 × 5 元 = \$4,000$/m);
-  const warn = $('.banner.warn');
-  assert.ok(warn, 'warning banner shown');
-  assert.match(warn.textContent, /每度 5 元高於台電當期每度平均電價 2\.2688 元（每度多收 2\.7313 元），本期合計比帳單多收 \$2,185/);
-  assert.match(warn.textContent, /每度最高可收 2\.26 元/);
-  const st = $('#results .receipt .stamp');
-  assert.ok(st.classList.contains('over'));
-  assert.match(st.textContent, /超過上限.*每度多收 2\.7313 元/);
-});
-
-test('overcharge note offers a one-tap fix to the legal max, and the chart shows the price line', () => {
+  assert.match($('#lineAll').value, /^台電帳單：800 度（雙月）$/m); // year-round: no season claimed, no amount
+  assert.equal($('.banner'), null);
+  assert.equal($('.compliance-ok'), null);
+  assert.equal($('.stamp'), null);
+  // The closed Taipower tier <details> (Arlo) still shows the progressive total, but not vs the hidden bill.
+  const tiers = $('#results > details.tiers');
+  assert.doesNotMatch(tiers.querySelector('summary').textContent, /帳單相符|帳單 多|帳單 少/);
+  const all = results().replace(tiers.textContent, '') + $('#lineAll').value;
+  assert.doesNotMatch(all, /上限|每度平均電價|多收|1,815|估算值|累進費率估算|注意：/);
   const chart = $('.tier-chart');
-  assert.match(chart.querySelector('.price-text').textContent, /你的價格 5 元／度/);
-  const fix = $('.banner.warn button');
-  assert.match(fix.textContent, /改成每度 2\.26 元（合法上限）/);
-  fix.click();
-  assert.equal($('[name="flat"]').value, '2.26');
-  assert.equal($('.banner.warn'), null);
-  assert.match($('.banner.ok').textContent, /價格在合法範圍內/);
-  type($('[name="flat"]'), '5');
-  assert.ok($('.banner.warn'));
+  assert.equal(chart.querySelector('.price-line'), null);
+  assert.equal(chart.querySelector('.avg-line'), null);
 });
 
-test('custom mode: the Taipower bill changes only the cap check, never what rooms pay', () => {
+test('custom mode: a typed Taipower bill (hidden field) never changes what rooms pay or what is shown', () => {
   const bill = $('[name="billAmount"]');
-  type(bill, '4000'); // cap 4000 / 800 = 5 → $5 is now allowed
-  assert.equal($('.banner.warn'), null);
-  assert.match($('.banner.ok').textContent, /符合上限：每度 5 元 ≤ 台電當期每度平均電價 5 元/);
+  const before = $('#lineAll').value;
+  type(bill, '4000');
+  assert.equal($('#lineAll').value, before);
   assert.match($('#lineAll').value, /【A】\$1,125/);
   assert.equal($('[name="chargeAmount"]').value, '4000');
   type(bill, ''); // back to the estimate
   assert.equal(bill.value, '1815');
-  assert.match($('#lineAll').value, /台電帳單：800 度／約 \$1,815（依累進費率估算，雙月・非夏月）/);
   type(bill, '1815');
-  assert.match($('#lineAll').value, /^台電帳單：800 度／\$1,815（雙月）$/m); // year-round: no season claimed
 });
 
-test('custom price at the legal max shows compliance instead', () => {
+test('custom price at the old legal max: still nothing about the cap', () => {
   type($('[name="flat"]'), '2.26');
   assert.equal($('[name="chargeAmount"]').value, '1808'); // 800 × 2.26
-  assert.equal($('.banner.warn'), null);
-  assert.match($('.banner.ok').textContent, /符合上限：每度 2\.26 元 ≤ 台電當期每度平均電價 2\.2688 元/);
-  const st = $('#results .receipt .stamp');
-  assert.ok(st.classList.contains('legal'));
-  assert.match(st.textContent, /合法收費.*每度 2\.26 ≤ 2\.2688 元/);
+  assert.equal($('.compliance-ok'), null);
+  assert.doesNotMatch(results(), /上限|符合/);
 });
 
 test('switching method keeps entered data; a leftover custom price never affects Taipower amounts', () => {
   choose('mode', 'taipower');
-  assert.equal($('.banner.warn'), null);
-  assert.equal($('.banner.ok'), null);
   assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815/);
   assert.match($('#lineAll').value, /【A】\$510/);
   choose('mode', 'custom');
   assert.equal($('[name="flat"]').value, '2.26');
-  assert.match($('.banner.ok').textContent, /每度 2\.26 元/);
+  assert.match($('#lineAll').value, /每度收費：2\.26 元/);
 });
 
 test('seasonal pricing toggles inputs and uses the season price', () => {
@@ -409,8 +460,10 @@ test('the last room cannot be removed', () => {
   assert.equal(rows().length, 1);
 });
 
-test('footer legal note and disclaimer match the spec wording', () => {
+test('footer: disclaimer only, no legal-cap note; no cap wording anywhere on the page', () => {
   const footer = doc.querySelector('footer').textContent;
-  assert.match(footer, /以度數計費者，每度電費不得超過該租賃標的電費單之當期每度平均電價；113年7月15日前已簽訂之租約不溯及適用。/);
+  assert.doesNotMatch(footer, /法規提醒|113年7月15日|不得超過/);
+  assert.doesNotMatch(doc.title + doc.querySelector('meta[name="description"]').content, /上限/);
+  assert.doesNotMatch(doc.body.textContent, /合法|上限/);
   assert.match(footer, /本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。/);
 });

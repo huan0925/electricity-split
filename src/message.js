@@ -22,7 +22,6 @@ const signedMoney = (n) => (n > 0 ? `+$${fmtInt(n)}` : n < 0 ? `−$${fmtInt(-n)
 const SEASON_SHORT = { summer: '夏月', nonSummer: '非夏月' };
 const MONTHS_LABEL = { 1: '單月', 2: '雙月' };
 
-export const avgPriceText = (r) => fmtRatio(r.cap.num, r.cap.den, 4);
 export const publicShareText = (r) => fmtRatio(r.publicKwh, r.roomCount, 2);
 
 /** "800 − 725 = 75 度" when derived from the bill; "75 度（公共電表）" when entered. */
@@ -48,26 +47,11 @@ export function readingsText(room) {
 /** Custom mode: "800 度 × 5 元 = $4,000" — the amount the rooms add up to. */
 export const chargeText = (r) => `${fmtInt(r.totalKwh)} 度 × ${fmtCents(r.priceCents)} 元 = ${fmtMoney(r.charge.total)}`;
 
-const referenceName = (r) => (r.reference.source === 'bill' ? '台電帳單' : '台電帳單估算');
-
 export function reconcileText(r) {
-  if (r.mode === 'custom') {
-    const vs = `${referenceName(r)} ${fmtMoney(r.reference.total)}，差額 ${signedMoney(r.collectedMinusReference)}`;
-    return `合計 ${fmtMoney(r.collected)} ＝ ${chargeText(r)}（${vs}）`;
-  }
+  if (r.mode === 'custom') return `合計 ${fmtMoney(r.collected)} ＝ ${chargeText(r)}`;
   return r.collectedMinusReference === 0
     ? `合計 ${fmtMoney(r.collected)} ＝ 台電帳單 ${fmtMoney(r.reference.total)}`
     : `合計 ${fmtMoney(r.collected)}（台電帳單 ${fmtMoney(r.reference.total)}，差額 ${signedMoney(r.collectedMinusReference)}）`;
-}
-
-/** Custom mode only: the cap check sentence, prefixed 「符合上限：」 or 「超過上限：」. */
-export function complianceText(r, { withTotal = true } = {}) {
-  const price = fmtCents(r.priceCents);
-  const avg = avgPriceText(r);
-  if (!r.compliance.overcharge) return `符合上限：每度 ${price} 元 ≤ 台電當期每度平均電價 ${avg} 元`;
-  const excessTotal = withTotal && r.collectedMinusReference > 0 ? `，本期合計比帳單多收 ${fmtMoney(r.collectedMinusReference)}` : '';
-  return `超過上限：每度 ${price} 元高於台電當期每度平均電價 ${avg} 元（每度多收 ${fmtRatio(r.compliance.excessNum, r.compliance.excessDen, 4)} 元）${excessTotal}。`
-    + `113年7月15日起簽訂之租約，每度最高可收 ${fmtCents(r.cap.maxLegalCents)} 元。`;
 }
 
 export const DISCLAIMER = '本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。';
@@ -81,11 +65,13 @@ const seasonUsed = (r) => r.mode !== 'custom' || r.customPricing === 'seasonal' 
 export const billSuffixText = (r) => (seasonUsed(r)
   ? `${MONTHS_LABEL[r.months]}・${SEASON_SHORT[r.season]}` : MONTHS_LABEL[r.months]);
 
-/** "台電帳單：800 度／$1,815（雙月・非夏月）", or the estimated wording. */
+/**
+ * "台電帳單：800 度／$1,815（雙月・非夏月）". The amount shows only when it is the entered bill being split
+ * (Taipower mode); an estimate or a custom-mode bill (used internally only) shows the kWh alone.
+ */
 export function billLineText(r) {
-  return r.reference.source === 'bill'
-    ? `台電帳單：${fmtInt(r.totalKwh)} 度／${fmtMoney(r.reference.total)}（${billSuffixText(r)}）`
-    : `台電帳單：${fmtInt(r.totalKwh)} 度／約 ${fmtMoney(r.reference.total)}（依累進費率估算，${billSuffixText(r)}）`;
+  const amount = r.mode !== 'custom' && r.reference.source === 'bill' ? `／${fmtMoney(r.reference.total)}` : '';
+  return `台電帳單：${fmtInt(r.totalKwh)} 度${amount}（${billSuffixText(r)}）`;
 }
 
 /** "每度收費：5 元（房東自訂，全年同價）" or "…（房東自訂，夏月價）". */
@@ -93,8 +79,6 @@ export function priceLineText(r) {
   const kind = r.customPricing === 'seasonal' ? `${SEASON_SHORT[r.season]}價` : '全年同價';
   return `每度收費：${fmtCents(r.priceCents)} 元（房東自訂，${kind}）`;
 }
-
-export const avgLineText = (r) => `每度平均電價：${fmtMoney(r.reference.total)} ÷ ${fmtInt(r.totalKwh)} 度 = ${avgPriceText(r)} 元`;
 
 export function formatLineMessage(r, { periodLabel = '' } = {}) {
   if (!r?.ok) return '';
@@ -104,7 +88,6 @@ export function formatLineMessage(r, { periodLabel = '' } = {}) {
 
   out.push(`${label ? `${label} ` : ''}電費分攤`);
   out.push(billLineText(r));
-  out.push(avgLineText(r));
   if (r.mode === 'custom') {
     out.push(priceLineText(r));
     out.push(`應收總額：${chargeText(r)}`);
@@ -119,7 +102,7 @@ export function formatLineMessage(r, { periodLabel = '' } = {}) {
   }
   out.push('');
   out.push(reconcileText(r));
-  out.push(r.mode === 'custom' ? complianceText(r) : '收費方式：依台電帳單每度平均電價分攤，未加價。');
+  if (r.mode !== 'custom') out.push('收費方式：依台電帳單每度平均電價分攤，未加價。');
   out.push(`費率依據：${RATES.name}（查核日 ${RATES.verifiedOn}）`);
   out.push(`※ 由分表電費分攤工具試算。${DISCLAIMER}`);
   return out.join('\n');

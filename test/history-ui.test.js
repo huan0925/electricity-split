@@ -26,6 +26,12 @@ test('no history yet: the history card is hidden', () => {
   assert.equal($('#history').hidden, true);
 });
 
+test('date fields say to copy the bill\'s 計費期間 (ROC year) and skip 抄表日／收費日', () => {
+  const hint = $('#periodSourceHint').textContent;
+  assert.equal(hint, '照帳單「計費期間」填（例：110/03/25 就是 2021/03/25）；抄表日、收費日不用填。');
+  assert.ok($('[name="periodEnd"]').closest('.row').nextElementSibling === $('#periodSourceHint'));
+});
+
 test('calendar dates set 雙月, the season and the period label', () => {
   choose('mode', 'taipower');
   $('[name="months"]').value = '1';
@@ -49,6 +55,20 @@ test('a period across 6/1 flags the day split; a typed label is kept', () => {
   assert.equal($('[name="periodLabel"]').value, '五到七月');
   type($('[name="periodLabel"]'), ''); // clearing hands the label back to the dates
   assert.equal($('[name="periodLabel"]').value, '115年5/10–7/10');
+});
+
+test('全年同一價 hides 夏月／非夏月 in the period hint; 夏月／非夏月不同價 shows it again', () => {
+  choose('mode', 'custom');
+  choose('pricing', 'flat');
+  pickDate('periodStart', '2026-05-10');
+  pickDate('periodEnd', '2026-07-09');
+  assert.equal($('#periodHint').textContent, '61 天・雙月（依日期自動判斷）');
+  choose('pricing', 'seasonal');
+  assert.match($('#periodHint').textContent, /61 天・雙月・夏月.*跨夏月 39 天、非夏月 22 天/);
+  choose('pricing', 'flat');
+  assert.doesNotMatch($('#periodHint').textContent, /夏月/);
+  choose('mode', 'taipower');
+  assert.match($('#periodHint').textContent, /雙月・夏月/);
 });
 
 test('end before start is shown as an error and leaves months/season alone', () => {

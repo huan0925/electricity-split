@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 // Pictographs, dingbats (✔ ✕ ✏ ⚡ ⚠ …), the emoji variation selector and the check marks used as icons.
 const EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{2713}\u{2714}\u{2715}\u{2716}]/u;
-const shipped = ['index.html', 'styles.css', ...readdirSync(new URL('../src/', import.meta.url)).map((f) => `src/${f}`)];
+const shipped = ['index.html', 'check.html', 'styles.css', ...readdirSync(new URL('../src/', import.meta.url)).map((f) => `src/${f}`)];
 
 for (const file of shipped) {
   test(`${file} contains no emoji or dingbat icons`, () => {
@@ -26,4 +26,9 @@ test('radio choices never get an outline; the selected card is marked by border 
     }
   }
   assert.match(css, /\.choice input:focus\s*\{\s*outline:\s*none;/);
+});
+
+test('no orange focus outline anywhere: focus rings are teal (Arlo)', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /outline:[^;}]*(--amber|#F5B041|#E8912F|#C2410C)/i);
 });
