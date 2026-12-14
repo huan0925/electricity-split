@@ -1,3 +1,43 @@
-# electricity-split
+# electricity-split — 分表電費分攤
 
-台灣分表電費分攤工具（房東 1–5 間房）。
+A free static web tool for small Taiwanese landlords (1–5 rooms) with one shared Taipower meter plus
+per-room sub-meters. Enter the bill and the sub-meter readings to get each room's amount. The page
+shows the full calculation, the room amounts add up to the bill, and the result can be copied as a
+LINE message in one click.
+
+The page works in three steps: choose the billing method, fill in only the inputs that method needs,
+then enter the room readings and read the result.
+
+- **Taipower mode (recommended)**: each room pays (own kWh + an equal share of public kWh) × the bill's
+  average price. Rounding uses the largest-remainder method, so the rooms add up exactly to the bill.
+- **Custom price mode**: one price all year, or separate summer and non-summer prices. The page
+  compares that price with the bill's 當期每度平均電價 (the legal cap for leases signed on or after
+  2024-07-15) and warns if the landlord would overcharge.
+- **Auto-fill**: enter the bill's total kWh and the bill amount fills in from the Taipower progressive
+  rates (summer / non-summer, monthly / bimonthly). Type over it when the real bill differs.
+- **Public electricity**: public kWh fills in as total − rooms, or enter it from a public meter (then the
+  total is rooms + public). It is split equally among the rooms and included in every room's amount.
+- **Per-room sharing**: each room gets its own LINE message (only that room's amount, kWh, public share
+  and calculation) and its own link. The link carries that room's bill in the URL fragment (`#v=1&…`), so
+  the tenant opens it and sees only their bill; nothing is stored on a server, and the fragment is not
+  sent to the host. The page recomputes the amount from the link and rejects hand-edited links. The
+  combined message with every room is still there.
+- Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
+  the rates were verified.
+
+Docs: [grill decisions](docs/GRILL.md) · [spec](docs/SPEC.md) · [tickets](docs/TICKETS.md) · [roadmap](docs/ROADMAP.md)
+
+## Run
+
+```sh
+npm start      # http://127.0.0.1:8080  (no build step)
+npm test       # node:test — engine, LINE message, form parsing, jsdom UI smoke test
+```
+
+You can host it on any static host (e.g. GitHub Pages) by serving the repo root. The only runtime
+files are `index.html`, `styles.css` and `src/*.js`. Nothing leaves the browser.
+
+## Updating rates
+
+All rates are in `src/rates.js`, along with `verifiedOn`. When Taipower changes residential rates,
+edit that file, update the expected values in `test/progressive.test.js`, and run `npm test`.
