@@ -27,6 +27,10 @@ then enter the room readings and read the result.
 - **History on this device only**: 「存下這期」 keeps the readings and amounts in the browser's localStorage
   (never uploaded). 「開始下一期」 fills each room's 上期讀數 from last period, and the history card shows each
   room's usage over the last six periods.
+- **Tenant checker** (`check.html`): a tenant enters the landlord's per-kWh price and their own kWh and
+  instantly sees whether it is over the legal cap and how much they overpaid this period (with the building
+  bill: exact; without it: a typical range). It writes a polite LINE message to the landlord that links this
+  tool, and the check itself can be shared as a link.
 - Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
   the rates were verified.
 
@@ -40,7 +44,7 @@ npm test       # node:test — engine, LINE message, form parsing, jsdom UI smok
 ```
 
 You can host it on any static host (e.g. GitHub Pages) by serving the repo root. The only runtime
-files are `index.html`, `styles.css` and `src/*.js`. Nothing leaves the browser; history stays in its localStorage.
+files are `index.html`, `check.html`, `styles.css` and `src/*.js`. Nothing leaves the browser; history stays in its localStorage.
 
 ## Updating rates
 

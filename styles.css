@@ -302,11 +302,32 @@ input[type="date"] { min-height: 48px; }
 .history-label small { display: block; color: var(--muted); font-weight: 400; }
 .history-list .secondary { min-height: 44px; padding: 0 16px; }
 
+/* ── Tenant checker (item 7) ────────────────────────── */
+.aud-switch { display: inline-block; margin-top: 10px; font-weight: 700; color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; line-height: 44px; }
+.choices.three { grid-template-columns: repeat(3, 1fr); }
+.choices.three .choice { padding: 10px; }
+.verdict { margin: 12px 0 4px; font-size: 1.12rem; font-weight: 800; line-height: 1.45; }
+.verdict.over, .verdict.likelyOver { color: #B03A2E; }
+.verdict.legal, .verdict.likelyLegal { color: var(--brand-ink); }
+.compare { width: 100%; height: auto; display: block; margin: 6px 0; }
+.compare .bar-label { font-size: 13px; font-weight: 700; fill: var(--ink); }
+.compare .bar-value { font-size: 13px; font-weight: 700; fill: var(--ink); font-family: var(--mono); }
+.compare .bar-price { fill: var(--brand); }
+.compare .bar-over { fill: #C0392B; }
+.compare .bar-cap { fill: #9C8C76; }
+.compare .bar-lo { fill: #9C8C76; }
+.hero-amount.small { font-size: 1.6rem; }
+.stamp.maybe { color: #6B6158; transform: rotate(-4deg); }
+.lease-note { font-size: .84rem; background: #F7F2EA; border-radius: 8px; padding: 8px 10px; margin: 10px 0 0; }
+.landlord-cta .lead { margin-bottom: 4px; }
+.tenant-links { line-height: 2.2; }
+
 /* ── Footer ─────────────────────────────────────────── */
 footer { color: var(--muted); font-size: .84rem; margin: 28px 2px 0; border-top: 1px solid var(--line); padding-top: 10px; }
 
 @media (max-width: 380px) {
   :root { font-size: 16px; }
+  .choices.three { grid-template-columns: 1fr; }
   .choices.two { grid-template-columns: 1fr; }
   .progress .label { font-size: .7rem; }
   .hero-amount { font-size: 2.2rem; }

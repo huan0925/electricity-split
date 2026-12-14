@@ -11,6 +11,7 @@ import { loadHistory, saveEntry, deleteEntry, entryFrom, nextPeriodSeed, usageSe
 import {
   roomShareData, shareUrl, roomView, decodeShare, isShareHash, formatRoomMessage, roomTitleText, roomDetailLines,
 } from './share.js';
+import { h, s, icon, copy, lineShareUrl, pageBase, stampEl, receiptHead, today } from './dom.js';
 
 const form = document.getElementById('form');
 const roomsEl = document.getElementById('rooms');
@@ -19,35 +20,6 @@ const resultsEl = document.getElementById('results');
 /** One colour per room, used on its input row, result card, share card and the usage bar. */
 const ROOM_COLORS = ['#1F6F5C', '#E8912F', '#3B6FB6', '#B8521A', '#7A5BA6', '#2E8F9E', '#C2477A', '#6B8E23', '#8C6D46', '#4F5D75'];
 const roomColor = (i) => ROOM_COLORS[i % ROOM_COLORS.length];
-
-/** Tiny element builder; children are text (set via textContent) or nodes — never HTML. */
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') el.className = v;
-    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of children.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
-  return el;
-}
-
-/** Line icons (24×24, stroked with currentColor) used instead of emoji. */
-const ICONS = {
-  close: ['M6 6l12 12', 'M18 6 6 18'],
-  check: ['M5 12.5l4.5 4.5L19 7'],
-  plug: ['M9 3v5', 'M15 3v5', 'M6 8h12v3a6 6 0 0 1-12 0Z', 'M12 17v4'],
-};
-const icon = (name, cls = 'icon') => s('svg', { class: cls, viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' },
-  ICONS[name].map((d) => s('path', { d })));
-
-/** Same as h() for SVG elements. */
-function s(tag, attrs = {}, ...children) {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attrs)) if (v != null) el.setAttribute(k, String(v));
-  for (const c of children.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
-  return el;
-}
 
 const pct = (part, whole) => `${whole > 0 ? (100 * part) / whole : 0}%`;
 
@@ -303,23 +275,8 @@ function stamp(v) {
     : over
       ? `每度多收 ${fmtRatio(v.compliance.excessNum, v.compliance.excessDen, 4)} 元`
       : `每度 ${fmtCents(v.priceCents)} ≤ ${avgPriceText(v)} 元`;
-  const title = over ? '超過上限' : '合法收費';
-  return h('div', { class: `stamp ${over ? 'over' : 'legal'}`, role: 'img', 'aria-label': `${title}：${sub}` },
-    h('span', { class: 'stamp-title' }, title), h('span', { class: 'stamp-sub' }, sub));
+  return stampEl(over ? 'over' : 'legal', over ? '超過上限' : '合法收費', sub);
 }
-
-/** "2026/12/14" — printed on the receipt like a till date. */
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
-};
-
-const receiptHead = (title, sub) => h('header', { class: 'receipt-head' },
-  s('svg', { class: 'receipt-logo', viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false' },
-    s('path', { d: 'M6 22 24 7l18 15v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3Z' }),
-    s('path', { class: 'bolt', d: 'M26.5 15 17 28h6.5l-2 10 9.5-13.5h-6.5Z' })),
-  h('p', { class: 'receipt-title' }, title),
-  h('p', { class: 'receipt-sub' }, sub));
 
 function roomCard(r, room, i, maxEff) {
   return h('article', { class: 'room-card', style: `--room-color:${roomColor(i)}` },
@@ -506,10 +463,6 @@ function applyEntry(e, { next = false } = {}) {
   (next ? field('periodEnd') : null)?.focus({ preventScroll: true });
 }
 
-const pageBase = () => `${location.origin}${location.pathname}`;
-/** LINE's official share URL: opens LINE's friend/group picker with the text filled in. */
-const lineShareUrl = (text) => `https://line.me/R/share?text=${encodeURIComponent(text)}`;
-
 function renderRoomShare(r, i, periodLabel) {
   const view = roomView(r, i, { periodLabel });
   const link = shareUrl(pageBase(), roomShareData(r, i, { periodLabel }));
@@ -539,11 +492,14 @@ function renderTenant() {
   form.hidden = shared;
   document.getElementById('progress').hidden = shared;
   document.querySelector('header .trust').hidden = shared;
+  document.getElementById('tenantCheckLink').hidden = shared;
   renderHistory();
   if (!shared) { update(); return; }
   resultsEl.hidden = true;
   const v = decodeShare(location.hash);
-  const back = h('p', {}, h('a', { href: pageBase() }, '我是房東，自己算電費 →'));
+  const back = h('p', { class: 'tenant-links' },
+    h('a', { href: 'check.html' }, '覺得每度太貴？房客自己檢查合法上限 →'), h('br'),
+    h('a', { href: pageBase() }, '我是房東，自己算電費 →'));
   if (!v.ok) {
     tenantEl.replaceChildren(h('h2', {}, '連結無法讀取'),
       h('div', { class: 'errors-box' }, h('p', { class: 'errors' }, '這個帳單連結不完整或內容被改過，請向房東重新索取。')), back);
@@ -571,20 +527,6 @@ function renderTenant() {
     h('p', { class: 'verified' }, icon('check', 'inline-icon'), '金額和算式已自動核對，連結內容若被改過，這頁只會顯示「連結無法讀取」。這份帳單只存在連結裡，不會上傳。'),
     back,
   );
-}
-
-async function copy(text, box, status, done = '已複製，貼到 LINE 即可。') {
-  try {
-    await navigator.clipboard.writeText(text);
-    status.textContent = done;
-  } catch {
-    const details = box?.closest('details');
-    if (details) details.open = true; // a box inside a closed <details> cannot be selected
-    box?.focus();
-    box?.select();
-    const ok = box && document.execCommand && document.execCommand('copy');
-    status.textContent = ok ? done : (box ? '無法自動複製，文字已選取，請長按複製。' : '無法自動複製，請長按選取文字。');
-  }
 }
 
 function update() {

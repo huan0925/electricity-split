@@ -7,7 +7,7 @@ Each one is a direction, not a spec yet. Grill it, then write a spec, before bui
 |---|---|---|---|
 | 5 | Meter photo recognition | **Paid feature** | **Paused** (Arlo, 2026-12-14) |
 | 6 | Calendar billing periods with history | Retention | Built (free) |
-| 7 | Tenant-first overcharge checker | **Traffic entry** | Planned |
+| 7 | Tenant-first overcharge checker | **Traffic entry** | Built (free) |
 
 ## 5. Meter photo recognition (paid) — paused
 **Paused by Arlo on 2026-12-14.** On-device OCR needs a ~15 MB model, too heavy for a page opened from
@@ -52,3 +52,19 @@ with explicit consent.
 - Reuses `calc.js` (progressive charge, cap) and the receipt + stamp UI; no new maths.
 - Open questions: tone (inform, not accuse); lease-date caveat (only leases signed on or after 113-07-15);
   a standalone URL for SEO, and how to share it.
+
+**Built (free), decisions taken:**
+- Standalone page `check.html` with its own title and description for search ("電費每度收多少才合法").
+  Linked from the landlord page header and from every tenant bill link; it links back to the splitter.
+- Inputs: the landlord's per-kWh price and your own kWh (required); lease signed after / before 113-07-15 /
+  unsure (default unsure); optionally the building bill: months, season, total kWh and amount. The amount
+  auto-fills from the progressive rates (labelled 估算) until the real one is typed.
+- Result is instant: with total kWh → exact verdict against 當期每度平均電價 (same exact integer test as
+  `calc.js`), per-kWh excess, max legal price, and this period's overpayment (your kWh × price − your kWh ×
+  average). Without the bill → "很可能超過／很可能合法／要看帳單" against the average for a typical 2–5 room
+  house (300–1,000 kWh a month), never an outright "illegal". Receipt + stamp UI reused (grey stamp when unsure).
+- Polite LINE message to the landlord: asks, never accuses, offers "如果是我算錯了"; for a pre-113-07-15 lease
+  it asks to discuss instead of citing the rule; without a bill it only asks to see the bill. It links the
+  free splitter (the landlord acquisition loop) and this check. No message when the price is legal.
+- Shareable: the check's inputs travel in the URL fragment (`check.html#c=1&p=…`), recomputed on open,
+  never sent to a server. A LINE share button sends the result plus the link to friends.

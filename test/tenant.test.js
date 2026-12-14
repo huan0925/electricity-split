@@ -38,6 +38,8 @@ test('shared link shows only that room, with no calculator and no other rooms', 
   assert.match(text, /你的用電 250 度 ＋ 公共分攤 25 度/);
   assert.match($('.verified').textContent, /已自動核對/);
   assert.equal($('#progress').hidden, true);
+  assert.equal($('#tenantCheckLink').hidden, true);
+  assert.ok([...doc.querySelectorAll('#tenant a')].some((a) => a.getAttribute('href') === 'check.html'), 'tenant bill links the overcharge checker');
   assert.ok($('#tenant .receipt'), 'tenant bill is a receipt');
   assert.ok($('#tenant .stamp.legal'), 'Taipower-mode bill carries the compliance stamp');
   assert.match($('#tenant .stamp').textContent, /合法收費/);

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 // Pictographs, dingbats (✔ ✕ ✏ ⚡ ⚠ …), the emoji variation selector and the check marks used as icons.
 const EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{2713}\u{2714}\u{2715}\u{2716}]/u;
-const shipped = ['index.html', 'styles.css', ...readdirSync(new URL('../src/', import.meta.url)).map((f) => `src/${f}`)];
+const shipped = ['index.html', 'check.html', 'styles.css', ...readdirSync(new URL('../src/', import.meta.url)).map((f) => `src/${f}`)];
 
 for (const file of shipped) {
   test(`${file} contains no emoji or dingbat icons`, () => {

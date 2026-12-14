@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FBF6EE">
+  <meta name="format-detection" content="telephone=no">
+  <title>電費每度收多少才合法？房客電費檢查｜當期每度平均電價上限</title>
+  <meta name="description" content="房客免費檢查：輸入房東每度收費和你的用電度數，馬上知道有沒有超過台電帳單當期每度平均電價的合法上限、多付多少，還能一鍵傳一則有禮貌的訊息給房東。">
+  <link rel="stylesheet" href="styles.css?v=20261213-2008">
+  <!-- Cache-busting: `npm run bump` rewrites every ?v= on each deploy; test/assets.test.js checks they agree. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "./src/calc.js": "./src/calc.js?v=20261213-2008",
+      "./src/checker.js": "./src/checker.js?v=20261213-2008",
+      "./src/dom.js": "./src/dom.js?v=20261213-2008",
+      "./src/form.js": "./src/form.js?v=20261213-2008",
+      "./src/history.js": "./src/history.js?v=20261213-2008",
+      "./src/message.js": "./src/message.js?v=20261213-2008",
+      "./src/period.js": "./src/period.js?v=20261213-2008",
+      "./src/rates.js": "./src/rates.js?v=20261213-2008",
+      "./src/share.js": "./src/share.js?v=20261213-2008"
+    }
+  }
+  </script>
+</head>
+<body class="checker">
+  <header class="masthead">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M6 22 24 7l18 15v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3Z" fill="#1F6F5C"/>
+        <path d="M26.5 15 17 28h6.5l-2 10 9.5-13.5h-6.5Z" fill="#F5B041"/>
+      </svg>
+      <div>
+        <h1>電費每度收多少才合法？</h1>
+        <p class="tagline">房客 30 秒自己查，有憑有據好開口</p>
+      </div>
+    </div>
+    <ul class="trust" aria-label="特色">
+      <li>免費・免註冊</li><li>資料不上傳</li><li>依台電費率</li>
+    </ul>
+  </header>
+
+  <main>
+    <form id="checkForm" autocomplete="off" novalidate>
+      <section class="card" id="cStep1">
+        <h2 class="step-head"><span class="step-num" aria-hidden="true">1</span>房東怎麼收你電費</h2>
+        <div class="row">
+          <label>每度收 NT$<input name="price" inputmode="decimal" placeholder="例：5"></label>
+          <label>你這期用了幾度<input name="usage" inputmode="numeric" placeholder="例：250"></label>
+        </div>
+        <p class="hint">度數 ＝ 你房間電表「本期讀數 − 上期讀數」，房東的收費單上通常有寫。</p>
+        <h3>租約是什麼時候簽的？</h3>
+        <div class="choices three">
+          <label class="choice"><input type="radio" name="lease" value="after"><span>113/7/15 以後<br><small>適用上限</small></span></label>
+          <label class="choice"><input type="radio" name="lease" value="before"><span>113/7/15 以前<br><small>不溯及既往</small></span></label>
+          <label class="choice"><input type="radio" name="lease" value="unsure" checked><span>不確定<br><small>先查查看</small></span></label>
+        </div>
+      </section>
+
+      <section class="card" id="cStep2">
+        <h2 class="step-head"><span class="step-num" aria-hidden="true">2</span>台電帳單（有的話更準）</h2>
+        <p class="lead">合法上限 ＝ 整棟（整個電表）台電帳單金額 ÷ 總度數。向房東要帳單照片，或看電表箱旁的繳費通知。</p>
+        <div class="row">
+          <label>抄表週期
+            <select name="months">
+              <option value="2" selected>雙月（兩個月一期）</option>
+              <option value="1">單月</option>
+            </select>
+          </label>
+          <label>季別
+            <select name="season">
+              <option value="nonSummer">非夏月（10/1–5/31）</option>
+              <option value="summer">夏月（6/1–9/30）</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label>帳單總度數<input name="totalKwh" inputmode="numeric" placeholder="例：800"></label>
+          <label>帳單金額 NT$ <span class="auto-tag" data-tag-for="billAmount" hidden>估算</span>
+            <input name="billAmount" inputmode="numeric" placeholder="不知道可留白" data-auto>
+          </label>
+        </div>
+        <p class="hint">只知道總度數也可以：金額會依台電累進費率估算。都不知道，也會先給你一個參考範圍。</p>
+      </section>
+    </form>
+
+    <section class="card" id="checkResult" aria-live="polite"></section>
+
+    <section class="card landlord-cta">
+      <h2>你是房東？</h2>
+      <p class="lead">照台電帳單平均分，各房加起來剛好等於帳單，一鍵傳 LINE 給每位房客。</p>
+      <a class="btn primary wide" id="toolLink" href="./">免費分攤電費工具 →</a>
+    </section>
+  </main>
+
+  <footer>
+    <p><strong>法規提醒：</strong>依內政部「住宅租賃定型化契約應記載及不得記載事項」（113年7月15日起適用於新簽租約），以度數計費者，每度電費不得超過該租賃標的電費單之當期每度平均電價；113年7月15日前已簽訂之租約不溯及適用。</p>
+    <p><strong>免責聲明：</strong>本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。</p>
+    <p>資料只在你的瀏覽器中計算，不會上傳。</p>
+    <p id="rateSource"></p>
+  </footer>
+
+  <script type="module" src="src/check.js?v=20261213-2008"></script>
+</body>
+</html>
