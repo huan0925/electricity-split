@@ -12,6 +12,7 @@ import {
   roomShareData, shareUrl, roomView, decodeShare, isShareHash, formatRoomMessage, roomTitleText, roomDetailLines,
 } from './share.js';
 import { h, s, icon, copy, lineButton, pageBase, receiptHead, today } from './dom.js';
+import { photoButton, ocrReady, PRIVACY_NOTE } from './photo-ocr.js';
 
 const form = document.getElementById('form');
 const roomsEl = document.getElementById('rooms');
@@ -30,6 +31,14 @@ function addRoom() {
     h('label', {}, '房間名稱', h('input', { 'data-f': 'name', placeholder: defaultRoomName(roomsEl.children.length) })),
     h('label', {}, '上期讀數', h('input', { 'data-f': 'prev', inputmode: 'numeric', placeholder: '例：1000' })),
     h('label', {}, '本期讀數', h('input', { 'data-f': 'curr', inputmode: 'numeric', placeholder: '例：1200' })),
+    photoButton('meter', {
+      prev: () => toInt(row.querySelector('[data-f="prev"]').value),
+      apply: ({ value }) => {
+        if (value === undefined) return;
+        row.querySelector('[data-f="curr"]').value = value;
+        update();
+      },
+    }),
     h('button', { type: 'button', class: 'remove', 'aria-label': '刪除此房間', onclick: () => {
       if (roomsEl.children.length <= 1) return;
       row.remove();
@@ -518,6 +527,25 @@ function applyPeriodDates() {
   field('season').value = info.season;
 }
 const isDateField = (el) => el.name === 'periodStart' || el.name === 'periodEnd';
+
+/** Photo of the Taipower bill: confirmed values go in as if typed (dates also set 單／雙月 and season). */
+function applyBillPhoto(values) {
+  for (const name of ['periodStart', 'periodEnd']) if (values[name]) field(name).value = values[name];
+  for (const name of ['totalKwh', 'billAmount']) {
+    if (values[name] === undefined) continue;
+    field(name).value = values[name];
+    field(name).dataset.manual = '1';
+  }
+  applyPeriodDates();
+  update();
+}
+if (ocrReady()) {
+  const host = document.getElementById('billPhoto');
+  host.append(photoButton('bill', { apply: applyBillPhoto }));
+  host.hidden = false;
+  document.getElementById('noUpload').textContent = '資料不上傳（拍照辨識除外）';
+  document.getElementById('privacyNote').textContent = `資料只在你的瀏覽器中計算，不會上傳。使用「拍照」時例外：${PRIVACY_NOTE}`;
+}
 form.addEventListener('input', (e) => {
   if (e.target.hasAttribute?.('data-auto')) e.target.dataset.manual = e.target.value.trim() ? '1' : '';
   if (isDateField(e.target)) applyPeriodDates();
