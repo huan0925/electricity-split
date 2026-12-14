@@ -197,6 +197,18 @@ test('step 3: every room is its own visible card with colour, readings, kWh and 
   assert.equal($('[name="publicKwh"]').value, '75');
 });
 
+// Arlo's redesign: room rows carry a colour dot, and step 3 shows the bill's kWh as one proportion bar.
+test('step 3: each room row has a colour dot and the bill proportion bar splits total kWh into rooms + public', () => {
+  const dots = [...doc.querySelectorAll('#rooms .room .room-dot')];
+  assert.equal(dots.length, 3);
+  const bar = $('#billBar');
+  assert.equal(bar.hidden, false);
+  assert.match(bar.querySelector('.bill-bar-head').textContent, /800 度/);
+  assert.equal(bar.querySelectorAll('.bar span').length, 4); // 3 rooms + public
+  assert.equal(bar.querySelector('.bar').getAttribute('aria-label'), '帳單 800 度：A 200 度，B 250 度，C 275 度，公共 75 度');
+  assert.equal(bar.querySelector('.bar span').style.width, '25%');
+});
+
 test('result is a receipt with a compliance stamp in Taipower mode', () => {
   const receipt = $('#results .receipt');
   assert.ok(receipt);

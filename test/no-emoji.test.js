@@ -27,3 +27,8 @@ test('radio choices never get an outline; the selected card is marked by border 
   }
   assert.match(css, /\.choice input:focus\s*\{\s*outline:\s*none;/);
 });
+
+test('no orange focus outline anywhere: focus rings are teal (Arlo)', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /outline:[^;}]*(--amber|#F5B041|#E8912F|#C2410C)/i);
+});

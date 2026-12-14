@@ -23,9 +23,10 @@ const roomColor = (i) => ROOM_COLORS[i % ROOM_COLORS.length];
 
 const pct = (part, whole) => `${whole > 0 ? (100 * part) / whole : 0}%`;
 
-/** Step 3: one card per room, any number of rooms. */
+/** Step 3: one row per room (colour dot, name, readings), any number of rooms. */
 function addRoom() {
   const row = h('div', { class: 'room' },
+    h('span', { class: 'room-dot', 'aria-hidden': 'true' }),
     h('label', {}, '房間名稱', h('input', { 'data-f': 'name', placeholder: defaultRoomName(roomsEl.children.length) })),
     h('label', {}, '上期讀數', h('input', { 'data-f': 'prev', inputmode: 'numeric', placeholder: '例：1000' })),
     h('label', {}, '本期讀數', h('input', { 'data-f': 'curr', inputmode: 'numeric', placeholder: '例：1200' })),
@@ -110,6 +111,29 @@ function syncVisibility(raw) {
     row.querySelector('.remove').disabled = rows.length <= 1;
     row.querySelector('.kwh').textContent = kwh === null ? '' : `本期用電 ${fmtInt(kwh)} 度`;
   });
+  syncBillBar(rows);
+}
+
+/** Step 3 proportion bar: the bill's total kWh split into the rooms read so far, the rest is public use. */
+function syncBillBar(rows) {
+  const bar = document.getElementById('billBar');
+  const total = toInt(field('totalKwh').value);
+  const segs = rows.map((row, i) => ({
+    name: row.querySelector('[data-f="name"]').value.trim() || defaultRoomName(i), kwh: rowKwh(row), color: roomColor(i),
+  })).filter((x) => x.kwh !== null);
+  const rest = total - segs.reduce((a, x) => a + x.kwh, 0);
+  bar.hidden = !(total > 0) || !segs.length || rest < 0;
+  if (bar.hidden) { bar.replaceChildren(); return; }
+  const aria = `帳單 ${fmtInt(total)} 度：${segs.map((x) => `${x.name} ${fmtInt(x.kwh)} 度`).join('，')}，公共 ${fmtInt(rest)} 度`;
+  bar.replaceChildren(
+    h('p', { class: 'bill-bar-head' }, h('span', {}, '這張帳單的度數'), h('strong', {}, `${fmtInt(total)} 度`)),
+    h('div', { class: 'bar', role: 'img', 'aria-label': aria },
+      segs.map((x) => h('span', { style: `width:${pct(x.kwh, total)};background:${x.color}` })),
+      rest > 0 && h('span', { class: 'public-fill', style: `width:${pct(rest, total)}` })),
+    h('ul', { class: 'bar-legend', 'aria-hidden': 'true' },
+      segs.map((x) => h('li', {}, h('span', { class: 'swatch', style: `background:${x.color}` }), `${x.name} ${fmtInt(x.kwh)}`)),
+      h('li', {}, h('span', { class: 'swatch public-fill' }), `公共 ${fmtInt(rest)}`)),
+  );
 }
 
 /** A row's own kWh, or null until both readings are valid. */
@@ -328,7 +352,7 @@ function renderResult(raw) {
     r.reference.source === 'estimated' && h('p', { class: 'receipt-note' }, custom
       ? '* 台電帳單金額是依累進費率自動帶入的估算值，合法上限以實際帳單為準；請在上方改成帳單金額。'
       : '* 帳單金額是依台電累進費率自動帶入的估算值；與實際帳單不同時，請在上方改成帳單金額。'),
-    h('p', { class: 'receipt-rule' }, '誰用了多少電'),
+    h('p', { class: 'receipt-rule' }, '帳單怎麼分'),
     ...usageBar(r),
     h('p', { class: 'receipt-rule' }, '各房應繳'),
     h('div', { class: 'room-cards' }, r.rooms.map((room, i) => roomCard(r, room, i, maxEff))),
