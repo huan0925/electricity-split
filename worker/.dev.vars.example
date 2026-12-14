@@ -1,0 +1,6 @@
+# Copy to .dev.vars for `npm run dev` (gitignored). These are Cloudflare's public Turnstile TEST keys:
+# secret 1x...AA always passes, 2x...AA always fails. Test tokens report hostname example.com,
+# so local dev must allow it. Never put example.com in wrangler.toml.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+TURNSTILE_HOSTNAMES=example.com,localhost,127.0.0.1
+GEMINI_API_KEY=
