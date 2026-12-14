@@ -48,22 +48,55 @@ test('Taipower mode: expected = billed kWh × bill average; estimate when the am
   assert.match(detailLines(r).join('\n'), /台電每度平均：\$1,815 ÷ 800 度 = 2\.2688 元/);
   assert.match(detailLines(r).join('\n'), /應收：260 度 × 2\.2688 元（台電平均） = \$590/);
   assert.match(legalText(r), /就等於合法上限/);
+  assert.equal(r.estimate, false);
   // 800 kWh bimonthly non-summer = 240×1.78 + 420×2.26 + 140×3.13 = 1814.6 → $1,815
   const est = check({ mode: 'taipower', charged: '700', totalKwh: '800' });
   assert.equal(est.reference.source, 'estimated');
+  assert.equal(est.estimate, true);
   assert.equal(est.expected, 590);
   assert.match(detailLines(est).join('\n'), /約 \$1,815（依累進費率估算，雙月・非夏月）/);
   assert.match(landlordMessage(est), /台電帳單金額是我估算的/);
+  assert.equal(est.legal, null); // an estimated bill is not the cap
 });
 
-test('legal cap is secondary reference only, never decides the verdict', () => {
+test('Taipower mode without any bill: progressive estimate on the tenant\'s own kWh', () => {
+  // 260 kWh bimonthly non-summer = 240×1.78 + 20×2.26 = 427.2 + 45.2 = 472.4 → $472
+  const r = check({ mode: 'taipower', price: '', charged: '472' });
+  assert.ok(r.ok);
+  assert.equal(r.reference.source, 'own');
+  assert.equal(r.estimate, true);
+  assert.equal(r.expected, 472);
+  assert.equal(r.verdict, 'match');
+  assert.equal(r.legal, null);
+  assert.equal(legalText(r), '');
+  assert.equal(verdictText(r), '接近估算：房東收 $472，依台電累進費率估算約 $472');
+  const lines = detailLines(r).join('\n');
+  assert.match(lines, /沒有台電帳單：用你的度數依台電累進費率估算（雙月・非夏月）/);
+  assert.match(lines, /1–240 度：240 度 × 1\.78 元/);
+  assert.match(lines, /241–660 度：20 度 × 2\.26 元/);
+  assert.match(lines, /估算：260 度依台電累進費率（雙月・非夏月）估算約 \$472/);
+  // fractional public share: 262.5 kWh → 427.2 + 22.5×2.26 = 478.05 → $478
+  assert.equal(check({ mode: 'taipower', publicKwh: '12.5', charged: '478' }).expected, 478);
+  // single-month summer, 260 kWh: 120×1.78 + 140×2.55 = 213.6 + 357 = 570.6 → $571
+  assert.equal(check({ mode: 'taipower', months: '1', season: 'summer', charged: '0' }).expected, 571);
+  const over = check({ mode: 'taipower', charged: '1300' });
+  assert.equal(verdictText(over), '和估算不同：房東收 $1,300，依台電累進費率估算約 $472，多 $828');
+  const msg = landlordMessage(over);
+  assert.match(msg, /260 度依台電累進費率（雙月・非夏月）估算約 \$472。/);
+  assert.match(msg, /我手上沒有台電帳單，是用台電累進費率估算的/);
+});
+
+test('legal cap is secondary reference only, and only when the real bill is entered', () => {
   const capped = check({ charged: '1300', totalKwh: '800', billAmount: '1815' });
   assert.equal(capped.verdict, 'match'); // correct amount even though the price is over the average
   assert.equal(capped.legal.overCap, true);
   assert.match(legalText(capped), /高於這期台電帳單每度平均電價 2\.2688 元/);
   assert.match(legalText(check({ price: '2', charged: '520', totalKwh: '800', billAmount: '1815' })), /沒有超過/);
-  // no bill: typical range 600–2,000 kWh bimonthly → 2.07–3.65 per kWh
-  assert.match(legalText(check()), /雙月總用電 600–2,000 度，台電非夏月每度平均約 2\.07–3\.65 元/);
+  // no bill, or only its kWh: no cap at all
+  assert.equal(check().legal, null);
+  assert.equal(legalText(check()), '');
+  assert.equal(check({ totalKwh: '800' }).legal, null);
+  assert.equal(check({ totalKwh: '800' }).reference, null); // fixed price ignores the bill for the amount
 });
 
 test('validation', () => {
@@ -71,8 +104,9 @@ test('validation', () => {
   assert.deepEqual(codes({ charged: 'abc' }), ['CHARGED']);
   assert.deepEqual(codes({ price: '5.555' }), ['PRICE']);
   assert.deepEqual(codes({ publicKwh: '1.234' }), ['PUBLIC']);
-  assert.deepEqual(codes({ mode: 'taipower' }), ['TOTAL_KWH']);
+  assert.deepEqual(codes({ mode: 'taipower' }), []); // the whole meter's bill is optional
   assert.deepEqual(codes({ mode: 'taipower', price: '', totalKwh: '800' }), []); // price not needed
+  assert.deepEqual(codes({ mode: 'taipower', billAmount: '1815' }), ['TOTAL_KWH']);
   assert.deepEqual(codes({ totalKwh: '200' }), ['TOTAL_KWH']); // below own 260 kWh
   assert.deepEqual(codes({ billAmount: '1815' }), ['TOTAL_KWH']);
   assert.deepEqual(codes({ usage: '0', publicKwh: '' }), ['USAGE']);

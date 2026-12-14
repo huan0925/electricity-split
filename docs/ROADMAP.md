@@ -58,12 +58,16 @@ with explicit consent.
   back to the splitter.
 - Arlo (2026-12-14) repositioned it: **verify the landlord's amount**, not hunt for the legal cap.
   Inputs: amount charged, own kWh, optional public-share kWh, and the landlord's method: a fixed per-kWh
-  price, or the Taipower bill's average (bill total kWh required; amount auto-estimated from the progressive
-  rates, labelled 估算, until typed). No lease-date question.
+  price, or Taipower rates. No lease-date question.
+- Arlo (later 2026-12-14): tenants usually don't know the whole meter's bill, so it is optional in both modes.
+  Taipower mode: bill kWh + amount → the bill's average; bill kWh only → amount estimated on the progressive
+  rates (labelled 估算) until typed; no bill → the tenant's own billed kWh on the progressive rates (估算,
+  tier lines shown, with a note that the real average is usually higher because the whole meter reaches
+  higher tiers). A bill amount without its kWh is an error.
 - Result is instant: expected = (own + public kWh) × price (or × bill ÷ total kWh), the difference in NT$,
   and 相符／不相符 (within NT$1 counts as a match: rounding). Receipt UI with two bars (charged vs expected).
-- Legal cap vs the Taipower average is secondary: a closed 「參考」 section under the result; it never
-  changes the verdict. No compliance stamp anywhere.
+- Legal cap vs the Taipower average is secondary: a closed 「參考」 section under the result, shown only when
+  the real bill (kWh and amount) is entered; never from an estimate, and it never changes the verdict. No compliance stamp anywhere.
 - Polite LINE message only on a mismatch: shows the working, asks, offers "如果是我算錯了"; on an
   undercharge it just lets the landlord know. Links this check and the free splitter.
 - Shareable: inputs travel in the URL fragment (`check.html#c=2&…`), recomputed on open, never sent to a

@@ -23,23 +23,23 @@ function readRaw() {
   return raw;
 }
 
-/** Fixed price → price field, bill optional (reference only). Taipower → bill needed, no price field. */
+/** Fixed price → price field. Taipower → billing period instead. The whole meter's bill is optional in both. */
 function syncMode(mode) {
   const taipower = mode === 'taipower';
   document.getElementById('priceRow').hidden = taipower;
-  document.getElementById('billHead').textContent = taipower ? '台電帳單' : '台電帳單（選填，參考用）';
+  document.getElementById('periodRow').hidden = !taipower;
   document.getElementById('billHint').textContent = taipower
-    ? '整個電表的台電帳單：總度數必填；金額不知道可留白，會依累進費率估算。'
-    : '有帳單的話，下面會順便告訴你每度價格和台電平均電價差多少。';
+    ? '整個電表的台電帳單，房客通常拿不到，不知道就留白：會用你的度數依台電累進費率估算。有帳單就照帳單平均算，比較準。'
+    : '有整個電表的台電帳單才填，會順便告訴你每度價格有沒有超過台電平均電價（合法上限）。';
 }
 
-/** The bill amount shows the progressive estimate until the tenant types the real one. */
+/** Taipower mode: the bill amount shows the progressive estimate until the tenant types the real one. */
 function syncEstimate(raw) {
   const el = field('billAmount');
   const manual = el.dataset.manual === '1';
   const kwh = toInt(raw.totalKwh);
   if (!manual) {
-    el.value = Number.isInteger(kwh) && kwh >= 1
+    el.value = raw.mode === 'taipower' && Number.isInteger(kwh) && kwh >= 1
       ? String(progressiveCharge({ kwh, season: raw.season === 'summer' ? 'summer' : 'nonSummer', months: raw.months === '1' ? 1 : 2 }).total)
       : '';
   }
@@ -51,7 +51,7 @@ function syncEstimate(raw) {
 function compareBars(r) {
   const rows = [
     { label: '房東收', amount: r.charged, cls: r.verdict === 'match' ? 'bar-price' : 'bar-over' },
-    { label: '應收', amount: r.expected, cls: 'bar-cap' },
+    { label: r.reference?.source === 'own' ? '估算' : '應收', amount: r.expected, cls: 'bar-cap' },
   ];
   const W = 300; const rowH = 34; const labelW = 64; const max = Math.max(1, ...rows.map((x) => x.amount)) * 1.2;
   const x = (a) => labelW + (a / max) * (W - labelW - 70);
@@ -96,8 +96,10 @@ function render() {
       compareBars(r),
       h('div', { class: 'hero' }, ...hero(r)),
       h('ul', { class: 'room-lines' }, detailLines(r).map((line) => h('li', {}, line))),
-      r.mode === 'taipower' && r.reference.source === 'estimated'
+      r.reference?.source === 'estimated'
         && h('p', { class: 'receipt-note' }, '* 帳單金額是依台電累進費率估算；實際帳單不同時請在上方改成帳單金額。'),
+      r.reference?.source === 'own'
+        && h('p', { class: 'receipt-note' }, '* 沒有台電帳單，是用你自己的度數估算。整個電表用得越多，台電每度平均越高，所以照帳單平均算常會比估算多一些；跟房東要帳單總度數和金額填上，就能算準。'),
       h('p', { class: 'receipt-foot' }, RATE_SOURCE),
     )),
   ];
@@ -130,10 +132,12 @@ function render() {
       h('button', { type: 'button', class: 'secondary', onclick: () => copy(link, linkBox, status, '已複製連結。') }, '複製連結')),
     status));
 
-  children.push(h('details', { class: 'legal-ref', id: 'legalRef' },
-    h('summary', {}, '參考：每度價格和合法上限'),
-    h('p', {}, legalText(r)),
-    h('p', { class: 'hint' }, '這只是每度單價的參考，不影響上面的金額核對。')));
+  if (r.legal) {
+    children.push(h('details', { class: 'legal-ref', id: 'legalRef' },
+      h('summary', {}, '參考：每度價格和合法上限'),
+      h('p', {}, legalText(r)),
+      h('p', { class: 'hint' }, '這只是每度單價的參考，不影響上面的金額核對。')));
+  }
   out.replaceChildren(...children);
 }
 

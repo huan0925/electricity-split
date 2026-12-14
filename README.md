@@ -29,9 +29,11 @@ then enter the room readings and read the result.
   room's usage over the last six periods.
 - **Tenant checker** (`check.html`): a tenant checks whether the landlord's amount is right. They enter what
   was charged, their own kWh, an optional public-share kWh, and how the landlord prices (a fixed per-kWh price,
-  or the Taipower bill's average). The page shows the expected amount, the difference and match/mismatch
-  (NT$1 rounding counts as a match). On a mismatch it writes a polite LINE message showing the working. The
-  legal cap is reference info in a closed section. The check can be shared as a link.
+  or Taipower rates). The whole meter's Taipower bill is optional: with it, Taipower mode uses the bill's
+  average; without it, the tenant's own kWh is estimated on the progressive rates (labelled 估算). The page
+  shows the expected amount, the difference and match/mismatch (NT$1 rounding counts as a match). On a
+  mismatch it writes a polite LINE message showing the working. The legal cap appears, as reference info in a
+  closed section, only when the real bill (total kWh and amount) is entered. The check can be shared as a link.
 - Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
   the rates were verified.
 
