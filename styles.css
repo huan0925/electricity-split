@@ -168,12 +168,6 @@ button:focus-visible, .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px 
 .errors-box p { margin: 0; font-weight: 700; }
 .errors { padding-left: 1.2em; margin: 6px 0 0; color: var(--amber-ink); }
 
-.banner { border-radius: 16px; padding: 16px; margin: 18px 0; border-left: 6px solid; }
-.banner .banner-title { display: block; font-size: 1.08rem; margin-bottom: 4px; }
-.banner.warn { background: #FBEAE7; border-color: #C0392B; color: #8E2A1F; }
-.compliance-ok { margin: 12px 2px 0; font-size: .88rem; color: var(--brand-ink); }
-.banner button { margin-top: 10px; width: 100%; }
-.banner.warn button { background: #C0392B; color: #fff; }
 
 
 .stack { display: flex; height: 22px; border-radius: 999px; overflow: hidden; margin: 18px 0 6px; background: var(--line); }
@@ -194,10 +188,6 @@ button:focus-visible, .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px 
 .tier-chart text { font-size: 13px; fill: var(--muted); font-family: inherit; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; }
 .tier-chart .rate-label { fill: var(--ink); font-weight: 700; font-size: 14px; }
 .tier-chart .axis { stroke: #CFC3B1; stroke-width: 1; }
-.tier-chart .avg-line { stroke: var(--brand); stroke-width: 2; stroke-dasharray: 6 4; }
-.tier-chart .avg-text { fill: var(--brand-ink); font-weight: 700; }
-.tier-chart .price-line { stroke: #C2410C; stroke-width: 2.5; }
-.tier-chart .price-text { fill: #9A3412; font-weight: 700; }
 .tier-chart .t0 { fill: #FCE7B6; } .tier-chart .t1 { fill: #F9D58A; } .tier-chart .t2 { fill: #F5B041; }
 .tier-chart .t3 { fill: #E8912F; } .tier-chart .t4 { fill: #D46F22; } .tier-chart .t5 { fill: #B8521A; }
 .tier-caption { font-size: .88rem; color: var(--muted); margin: 4px 0 0; }
@@ -322,9 +312,6 @@ input[type="date"] { min-height: 48px; }
 .verdict.match { color: var(--brand-ink); }
 label small.optional { font-weight: 400; color: var(--muted); }
 #priceRow[hidden] { display: none; }
-.legal-ref { margin: 36px 0 0; padding-top: 14px; border-top: 1.5px dotted #D9CCB8; font-size: .92rem; }
-.legal-ref summary { cursor: pointer; font-weight: 700; color: var(--brand-ink); min-height: 44px; display: flex; align-items: center; }
-.legal-ref p { margin: 6px 0; }
 .compare { width: 100%; height: auto; display: block; margin: 6px 0; }
 .compare .bar-label { font-size: 13px; font-weight: 700; fill: var(--ink); }
 .compare .bar-value { font-size: 13px; font-weight: 700; fill: var(--ink); font-family: var(--mono); }

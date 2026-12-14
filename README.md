@@ -10,9 +10,11 @@ then enter the room readings and read the result.
 
 - **Taipower mode (recommended)**: each room pays (own kWh + an equal share of public kWh) × the bill's
   average price. Rounding uses the largest-remainder method, so the rooms add up exactly to the bill.
-- **Custom price mode**: one price all year, or separate summer and non-summer prices. The page
-  compares that price with the bill's 當期每度平均電價 (the legal cap for leases signed on or after
-  2024-07-15) and warns if the landlord would overcharge.
+- **Custom price mode**: one price all year, or separate summer and non-summer prices. The Taipower bill
+  amount field is hidden in this mode.
+- **No legal-cap display** (Arlo, 2026-12-14): the page shows no legal cap, no average-price calculation
+  line, no over-cap warning and no estimated-bill line. The cap is still computed internally (`calc.js`
+  `cap`/`compliance`, `checker.js` `legal`).
 - **Auto-fill**: enter the bill's total kWh and the bill amount fills in from the Taipower progressive
   rates (summer / non-summer, monthly / bimonthly). Type over it when the real bill differs.
 - **Public electricity**: public kWh fills in as total − rooms, or enter it from a public meter (then the
@@ -36,9 +38,8 @@ then enter the room readings and read the result.
   or Taipower rates). The whole meter's Taipower bill is optional: with it, Taipower mode uses the bill's
   average; without it, the tenant's own kWh is estimated on the progressive rates (labelled 估算). The page
   shows the expected amount, the difference and match/mismatch (NT$1 rounding counts as a match). On a
-  mismatch it writes a polite LINE message showing the working. The legal cap appears, as reference info in a
-  closed section, only when the real bill (total kWh and amount) is entered. The check can be shared as a link.
-- Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
+  mismatch it writes a polite LINE message showing the working. The check can be shared as a link.
+- Shows the Taipower progressive-rate check of the bill, a disclaimer and the date
   the rates were verified.
 
 Docs: [grill decisions](docs/GRILL.md) · [spec](docs/SPEC.md) · [tickets](docs/TICKETS.md) · [roadmap](docs/ROADMAP.md)

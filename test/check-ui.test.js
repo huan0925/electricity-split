@@ -46,17 +46,13 @@ test('fixed price: a wrong amount shows the difference and a polite message; no 
   assert.match($('#landlordMsg').value, /兩邊差了 \$50/);
   assert.equal($('#legalRef'), null);
   assert.doesNotMatch(out(), /合法|上限/);
-  // fixed price mode never auto-estimates the bill amount; total kWh alone still gives no cap
+  // fixed price mode never auto-estimates the bill amount; even a real bill over the price shows no cap
   type('totalKwh', '800');
   assert.equal($('[name="billAmount"]').value, '');
-  assert.equal($('#legalRef'), null);
   type('billAmount', '1815');
-  const legal = $('#legalRef');
-  assert.equal(legal.tagName, 'DETAILS');
-  assert.equal(legal.open, false);
-  assert.match(legal.textContent, /高於這期台電帳單每度平均電價 2\.2688 元/);
-  assert.ok($('#checkResult .receipt').compareDocumentPosition(legal) & window.Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.match($('#checkResult .verdict').textContent, /多 \$50/); // the cap never changes the verdict
+  assert.equal($('#legalRef'), null);
+  assert.doesNotMatch(out(), /合法|上限|平均電價/);
+  assert.match($('#checkResult .verdict').textContent, /多 \$50/);
   type('billAmount', '');
   type('totalKwh', '');
 });
@@ -96,17 +92,18 @@ test('Taipower mode without a bill estimates from the tenant\'s own kWh; no lega
   setSelect('months', '2');
 });
 
-test('Taipower mode with the bill: estimates its amount until typed, then the cap reference appears', () => {
+test('Taipower mode with the bill: estimates its amount until typed; no estimate line, average line or cap', () => {
   type('totalKwh', '800');
   assert.equal($('[name="billAmount"]').value, '1815');
   assert.ok($('[name="billAmount"]').classList.contains('auto'));
-  assert.match(out(), /依累進費率估算/);
+  assert.doesNotMatch(out(), /依累進費率估算|約 \$1,815|台電每度平均：/);
   assert.equal($('#legalRef'), null);
   type('billAmount', '1815');
   assert.equal($('[name="billAmount"]').classList.contains('auto'), false);
   // 260 × 1815 / 800 = 589.875 → $590; landlord charged $1,300
   assert.match($('#checkResult .verdict').textContent, /算出來應為 \$590，多 \$710/);
-  assert.match($('#legalRef').textContent, /就等於合法上限/);
+  assert.equal($('#legalRef'), null);
+  assert.doesNotMatch(out(), /合法|上限|台電每度平均：/);
 });
 
 test('errors block the result', () => {

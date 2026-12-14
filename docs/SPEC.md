@@ -15,7 +15,7 @@ reconciled to the bill, ready to paste into LINE. Not a rent system.
 | Billing months | 1 or 2 (default 2). |
 | Season | `summer` / `nonSummer` (default: nonSummer for Oct–May, summer for Jun–Sep, based on today). Shown for `taipower` and for `seasonal` custom pricing; hidden for `flat` custom pricing (it then only drives the Taipower-bill estimate, and messages do not name a season for an entered bill). |
 | Bill total kWh | Integer ≥ 1. Auto-filled as Σ room kWh + public kWh when only public kWh is entered. |
-| Actual (Taipower) bill amount (NT$) | Integer ≥ 0. In `custom` mode it is used only for the legal-cap check, in its own labelled block. Auto-filled with the progressive charge for total kWh × season × billing months; the user can type over it when the real bill differs (clearing it returns to auto). |
+| Actual (Taipower) bill amount (NT$) | Integer ≥ 0. In `custom` mode the field is hidden (internal cap calculation only). Auto-filled with the progressive charge for total kWh × season × billing months; the user can type over it when the real bill differs (clearing it returns to auto). |
 | Rooms (1 or more, no upper limit) | name, previous reading, current reading (integers, current ≥ previous). |
 | Public kWh | Integer ≥ 0, optional (e.g. a public sub-meter). Auto-filled as total kWh − Σ room kWh. |
 | Mode | `taipower` or `custom`. Chosen first (step 1); no default. |
@@ -27,8 +27,8 @@ reconciled to the bill, ready to paste into LINE. Not a rent system.
    For `custom`, the same step asks year-round vs summer/non-summer prices and takes the price(s).
    Steps 2–3 and the result stay hidden until a method is chosen.
 2. **Method inputs**: `taipower`: period, months, season, total kWh, bill amount (the split basis).
-   `custom`: period, months, season (seasonal pricing only), total kWh, the read-only charge amount, then a
-   separate 「合法上限檢查：台電帳單」 block holding the Taipower bill amount (cap check only).
+   `custom`: period, months, season (seasonal pricing only), total kWh, the read-only charge amount.
+   No bill amount field and no cap check is shown (Arlo, 2026-12-14).
 3. **Rooms and result**: room readings, then the live result and LINE message.
 
 Switching method keeps every value entered. A fixed flat amount per room is not supported.
@@ -48,9 +48,9 @@ Switching method keeps every value entered. A fixed flat amount per room is not 
 - **Custom mode**: `price` = flat, or seasonal price for the season. `charge = round_half_up(totalKwh × price)`;
   `raw_i = effectiveKwh_i × price`, split by the same largest-remainder rule so Σ amount_i = charge exactly.
   Compare with reference total (the Taipower bill) and cap:
-  - `overcharge = price > cap` (exact: `priceCents × totalKwh > referenceTotal × 100`) → warning with
-    per-kWh excess, collected − reference total, and max legal price.
-  - Not overcharged → compliance line.
+  - `overcharge = price > cap` (exact: `priceCents × totalKwh > referenceTotal × 100`), computed internally.
+  - Nothing about the cap, the average price or an estimated bill is displayed (Arlo, 2026-12-14): no
+    warning, no compliance line, no 每度平均電價 line, no 約 $X（依累進費率估算） bill line.
 
 ## Output
 - Progressive tier table (tier range, kWh, rate, subtotal) + total, and diff vs actual bill if given.
@@ -65,9 +65,8 @@ Non-integer / negative readings; current < previous; totalKwh < Σ room kWh; nei
 publicKwh non-integer or negative; Σ room kWh + publicKwh ≠ totalKwh when both are entered; no rooms / > 10 rooms;
 invalid price; bill amount non-integer or negative.
 
-## Legal note (shown verbatim in UI)
-依內政部「住宅租賃定型化契約應記載及不得記載事項」（113年7月15日起適用於新簽租約），以度數計費者，
-每度電費不得超過該租賃標的電費單之當期每度平均電價；113年7月15日前已簽訂之租約不溯及適用。
+## Disclaimer (shown verbatim in UI)
+The former legal note about the cap was removed (Arlo, 2026-12-14).
 本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。
 
 ## Non-goals (v1)

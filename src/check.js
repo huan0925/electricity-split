@@ -1,7 +1,7 @@
 // Tenant checker page (check.html): DOM wiring only. All maths live in checker.js / calc.js.
 import { progressiveCharge } from './calc.js';
 import {
-  toCheckInput, checkAmount, verdictText, detailLines, legalText, landlordMessage, shareText,
+  toCheckInput, checkAmount, verdictText, detailLines, landlordMessage, shareText,
   encodeCheck, decodeCheck, isCheckHash, RATE_SOURCE,
 } from './checker.js';
 import { fmtMoney } from './message.js';
@@ -30,7 +30,7 @@ function syncMode(mode) {
   document.getElementById('periodRow').hidden = !taipower;
   document.getElementById('billHint').textContent = taipower
     ? '整個電表的台電帳單，房客通常拿不到，不知道就留白：會用你的度數依台電累進費率估算。有帳單就照帳單平均算，比較準。'
-    : '有整個電表的台電帳單才填，會順便告訴你每度價格有沒有超過台電平均電價（合法上限）。';
+    : '有整個電表的台電帳單才填；不填也能核對。';
 }
 
 /** Taipower mode: the bill amount shows the progressive estimate until the tenant types the real one. */
@@ -96,8 +96,6 @@ function render() {
       compareBars(r),
       h('div', { class: 'hero' }, ...hero(r)),
       h('ul', { class: 'room-lines' }, detailLines(r).map((line) => h('li', {}, line))),
-      r.reference?.source === 'estimated'
-        && h('p', { class: 'receipt-note' }, '* 帳單金額是依台電累進費率估算；實際帳單不同時請在上方改成帳單金額。'),
       r.reference?.source === 'own'
         && h('p', { class: 'receipt-note' }, '* 沒有台電帳單，是用你自己的度數估算。整個電表用得越多，台電每度平均越高，所以照帳單平均算常會比估算多一些；跟房東要帳單總度數和金額填上，就能算準。'),
       h('p', { class: 'receipt-foot' }, RATE_SOURCE),
@@ -132,12 +130,6 @@ function render() {
       h('button', { type: 'button', class: 'secondary', onclick: () => copy(link, linkBox, status, '已複製連結。') }, '複製連結')),
     status));
 
-  if (r.legal) {
-    children.push(h('details', { class: 'legal-ref', id: 'legalRef' },
-      h('summary', {}, '參考：每度價格和合法上限'),
-      h('p', {}, legalText(r)),
-      h('p', { class: 'hint' }, '這只是每度單價的參考，不影響上面的金額核對。')));
-  }
   out.replaceChildren(...children);
 }
 

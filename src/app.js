@@ -3,7 +3,7 @@ import { computeSplit, autoFill, defaultRoomName } from './calc.js';
 import { toInput, toInt } from './form.js';
 import {
   formatLineMessage, fmtInt, fmtMoney, fmtCents, fmtRatio,
-  avgPriceText, publicKwhText, publicShareText, roomFormulaText, readingsText, reconcileText, complianceText, chargeText,
+  publicKwhText, publicShareText, roomFormulaText, readingsText, reconcileText, chargeText,
 } from './message.js';
 import { RATES, seasonForMonth } from './rates.js';
 import { periodInfo, periodSummaryText } from './period.js';
@@ -66,7 +66,7 @@ function readRaw() {
 }
 
 // Step 2 copy per billing method. Taipower: the bill amount is what the rooms split. Custom: the rooms
-// split total kWh × own price (charge field), and the Taipower bill sits apart, only for the cap check.
+// split total kWh × own price (charge field); the Taipower bill field is hidden (kept only for internal calc).
 const STEP2 = {
   taipower: {
     title: '台電帳單',
@@ -75,8 +75,8 @@ const STEP2 = {
   },
   custom: {
     title: '用電度數與應收總額',
-    billLabel: '台電帳單金額 NT$（只用來檢查上限）',
-    billHint: '不影響各房收費。「台電帳單金額 ÷ 總度數」是合法每度上限，用來檢查你的每度價格。填總度數後依台電累進費率自動估算，請改成帳單上的實際金額。',
+    billLabel: '帳單金額 NT$',
+    billHint: '',
   },
 };
 
@@ -94,13 +94,9 @@ function syncVisibility(raw) {
   document.getElementById('seasonField').hidden = custom && raw.pricing !== 'seasonal';
   document.getElementById('chargeField').hidden = !custom;
   document.getElementById('chargeHint').hidden = !custom;
-  document.getElementById('capCheck').hidden = !custom;
-  // Custom mode moves the Taipower bill out of the kWh row into its own cap-check block.
-  const billField = document.getElementById('billAmountField');
-  const billHint = document.getElementById('billAmountHint');
-  if (custom && billField.parentElement.id !== 'capCheck') document.getElementById('capCheck').append(billField, billHint);
-  if (!custom && billField.parentElement.id !== 'kwhRow') document.getElementById('kwhRow').append(billField);
-  if (!custom) document.getElementById('kwhRow').after(billHint);
+  // Custom mode splits by the landlord's own price, so the Taipower bill amount is not shown.
+  document.getElementById('billAmountField').hidden = custom;
+  document.getElementById('billAmountHint').hidden = custom;
   document.getElementById('flatPrice').hidden = raw.pricing === 'seasonal';
   document.getElementById('seasonalPrice').hidden = raw.pricing !== 'seasonal';
   const rows = [...roomsEl.children];
@@ -188,15 +184,13 @@ function isEmpty(raw) {
 
 /**
  * Progressive tiers as a staircase: width = kWh in the tier, height = price per kWh, so each block's
- * area is that tier's charge. The dashed line is the average price (the legal cap); in custom mode a
- * solid line shows the landlord's own price, so an overcharge is visible at a glance.
+ * area is that tier's charge.
  */
 function tierChart(r) {
   const W = 340; const H = 200; const left = 4; const right = 4; const top = 30; const bottom = 34;
   const plotW = W - left - right; const plotH = H - top - bottom;
   const rows = r.progressive.rows;
-  const avgCents = (r.cap.num * 100) / r.cap.den;
-  const maxCents = Math.max(...rows.map((t) => t.rateCents), avgCents, r.priceCents ?? 0) * 1.12;
+  const maxCents = Math.max(...rows.map((t) => t.rateCents)) * 1.12;
   const y = (cents) => top + plotH - (cents / maxCents) * plotH;
   const raw = rows.map((t) => Math.max((t.kwh / r.totalKwh) * plotW, 26));
   const scale = plotW / raw.reduce((a, b) => a + b, 0);
@@ -211,26 +205,16 @@ function tierChart(r) {
     x += w;
     return g;
   });
-  const lines = [
-    s('line', { class: 'avg-line', x1: left, x2: W - right, y1: y(avgCents), y2: y(avgCents) }),
-    s('text', { class: 'avg-text', x: left + 2, y: y(avgCents) - 6 }, `平均 ${avgPriceText(r)} 元／度（上限）`),
-  ];
-  if (r.mode === 'custom') {
-    lines.push(
-      s('line', { class: 'price-line', x1: left, x2: W - right, y1: y(r.priceCents), y2: y(r.priceCents) }),
-      s('text', { class: 'price-text', x: W - right - 2, y: y(r.priceCents) - 6, 'text-anchor': 'end' }, `你的價格 ${fmtCents(r.priceCents)} 元／度`),
-    );
-  }
-  const label = `台電累進費率階梯圖：${rows.map((t) => `${fmtInt(t.kwh)} 度 × ${fmtCents(t.rateCents)} 元`).join('，')}；`
-    + `平均每度 ${avgPriceText(r)} 元${r.mode === 'custom' ? `，你的價格每度 ${fmtCents(r.priceCents)} 元` : ''}。`;
+  const label = `台電累進費率階梯圖：${rows.map((t) => `${fmtInt(t.kwh)} 度 × ${fmtCents(t.rateCents)} 元`).join('，')}。`;
   return s('svg', { class: 'tier-chart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': label },
     s('line', { class: 'axis', x1: left, x2: W - right, y1: top + plotH, y2: top + plotH }),
-    blocks, lines);
+    blocks);
 }
 
 function renderTiers(r) {
   const p = r.progressive;
-  const diff = r.billDiff === null ? '' : r.billDiff === 0 ? '（與帳單相符）' : `（帳單 ${r.billDiff > 0 ? '多' : '少'} ${fmtMoney(Math.abs(r.billDiff))}）`;
+  // Custom mode hides the Taipower bill, so the tier total is not compared with it.
+  const diff = r.billDiff === null || r.mode === 'custom' ? '' : r.billDiff === 0 ? '（與帳單相符）' : `（帳單 ${r.billDiff > 0 ? '多' : '少'} ${fmtMoney(Math.abs(r.billDiff))}）`;
   return h('details', { class: 'tiers' },
     h('summary', {}, `參考：台電帳單怎麼算出來的（試算 ${fmtMoney(p.total)}${diff}）`),
     h('p', { class: 'hint' }, '電費是「累進」的：用得越多，後面每一度越貴。每一階的面積就是那一段的電費。'),
@@ -245,27 +229,8 @@ function renderTiers(r) {
       ),
     ),
     h('p', { class: 'hint' }, r.mode === 'custom'
-      ? '此試算只用來估計台電帳單；合法上限以上方台電帳單金額為準，各房收費依你的每度價格。'
+      ? '此試算只是台電累進費率的參考；各房收費依你的每度價格。'
       : '夏月／非夏月跨期帳單台電會依天數分算，此試算以所選季別計；分攤一律以上方帳單金額為準。'),
-  );
-}
-
-/** Puts the legal maximum into whichever price field is in use, so the landlord can fix it in one tap. */
-function useLegalMax(r) {
-  const name = r.customPricing === 'seasonal' ? r.season : 'flat';
-  const el = field(name);
-  el.value = fmtCents(r.cap.maxLegalCents);
-  el.dispatchEvent(new window.Event('input', { bubbles: true }));
-}
-
-function renderCompliance(r) {
-  const text = complianceText(r);
-  if (!r.compliance.overcharge) return h('p', { class: 'compliance-ok' }, text);
-  return h('div', { class: 'banner warn', role: 'alert' },
-    h('strong', { class: 'banner-title' }, '注意：每度價格超過合法上限，傳給房客前請先調整'),
-    text,
-    r.cap.maxLegalCents > 0 && h('button', { type: 'button', onclick: () => useLegalMax(r) },
-      `改成每度 ${fmtCents(r.cap.maxLegalCents)} 元（合法上限）`),
   );
 }
 
@@ -318,22 +283,15 @@ function renderResult(raw) {
 
   const custom = r.mode === 'custom';
   const maxEff = Math.max(...r.rooms.map((x) => x.effectiveKwh));
-  const referenceLabel = r.reference.source === 'bill' ? '台電帳單金額' : custom ? '台電帳單金額（累進費率估算）' : '帳單金額（累進費率估算）';
   const period = raw.periodLabel.trim();
-  if (custom && r.compliance.overcharge) resultsEl.append(renderCompliance(r));
   resultsEl.append(h('div', { class: 'receipt-wrap' }, h('article', { class: 'receipt', 'aria-label': '電費分攤收據' },
     receiptHead('電費分攤明細', `${period ? `${period}・` : ''}開立 ${today()}`),
     h('dl', { class: 'summary' },
       h('dt', {}, '台電帳單'), h('dd', {}, `${fmtInt(r.totalKwh)} 度`),
       custom && [h('dt', {}, '本期應收總額'), h('dd', {}, chargeText(r))],
-      h('dt', {}, custom ? `${referenceLabel}（檢查上限用）` : referenceLabel), h('dd', {}, fmtMoney(r.reference.total)),
-      h('dt', {}, '當期每度平均電價'), h('dd', {}, `${avgPriceText(r)} 元`),
-      h('dt', {}, '合法每度上限（取到分）'), h('dd', {}, `${fmtCents(r.cap.maxLegalCents)} 元`),
+      !custom && r.reference.source === 'bill' && [h('dt', {}, '台電帳單金額'), h('dd', {}, fmtMoney(r.reference.total))],
       h('dt', {}, '公共用電'), h('dd', {}, `${publicKwhText(r)}，${r.rooms.length} 間平分，每間 ${publicShareText(r)} 度`),
     ),
-    r.reference.source === 'estimated' && h('p', { class: 'receipt-note' }, custom
-      ? '* 台電帳單金額是依累進費率自動帶入的估算值，合法上限以實際帳單為準；請在上方改成帳單金額。'
-      : '* 帳單金額是依台電累進費率自動帶入的估算值；與實際帳單不同時，請在上方改成帳單金額。'),
     h('p', { class: 'receipt-rule' }, '帳單怎麼分'),
     ...usageBar(r),
     h('p', { class: 'receipt-rule' }, '各房應繳'),
@@ -344,7 +302,6 @@ function renderResult(raw) {
       h('p', { class: 'reconcile' }, reconcileText(r))),
     h('p', { class: 'receipt-foot' }, `費率依據：${RATES.name}（查核日 ${RATES.verifiedOn}）`),
   )));
-  if (custom && !r.compliance.overcharge) resultsEl.append(renderCompliance(r));
 
   const text = formatLineMessage(r, { periodLabel: raw.periodLabel });
   const box = h('textarea', { readonly: true, id: 'lineAll', 'aria-label': '全部房間 LINE 訊息內容' });

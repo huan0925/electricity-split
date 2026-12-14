@@ -3,7 +3,7 @@
 // electricity (a fixed per-kWh price, or the Taipower bill's average). We recompute the expected amount and
 // show the difference. Tenants rarely know the whole meter's Taipower bill (Arlo, later 2026-12-14), so the bill
 // is optional everywhere: in Taipower mode without it we estimate from the tenant's own kWh on the progressive
-// rates. The legal cap (當期每度平均電價) is secondary reference, shown only when a real bill is entered. Pure, no DOM.
+// rates. The legal cap (當期每度平均電價) is computed internally as `legal`, never displayed. Pure, no DOM.
 import { progressiveCharge, parsePriceCents, roundHalfUp } from './calc.js';
 import { RATES } from './rates.js';
 import { fmtInt, fmtMoney, fmtCents, fmtRatio, DISCLAIMER } from './message.js';
@@ -45,7 +45,7 @@ function progressive100(kwh100, season, months) {
  *   diff = charged − expected (NT$); |diff| ≤ ROUNDING_TOLERANCE counts as a match.
  *   reference.source (Taipower mode): 'bill' (typed amount ÷ total kWh), 'estimated' (total kWh only, amount from
  *   the progressive rates) or 'own' (no bill: the tenant's own kWh on the progressive rates). `estimate` is true
- *   unless the real bill was used. `legal` is the secondary reference, null unless the real bill was entered.
+ *   unless the real bill was used. `legal` is internal only (never shown), null unless the real bill was entered.
  */
 export function checkAmount(input) {
   const errors = [];
@@ -143,24 +143,13 @@ export function detailLines(r) {
   } else if (r.mode === 'taipower') {
     lines.push(r.reference.source === 'bill'
       ? `台電帳單：${fmtInt(r.totalKwh)} 度／${fmtMoney(r.reference.total)}`
-      : `台電帳單：${fmtInt(r.totalKwh)} 度／約 ${fmtMoney(r.reference.total)}（依累進費率估算，${periodText(r)}）`);
-    lines.push(`台電每度平均：${fmtMoney(r.reference.total)} ÷ ${fmtInt(r.totalKwh)} 度 = ${avgText(r.reference.avg)} 元`);
+      : `台電帳單：${fmtInt(r.totalKwh)} 度`);
   } else {
     lines.push(`房東每度收：${fmtCents(r.priceCents)} 元`);
   }
   lines.push(`${r.reference?.source === 'own' ? '估算' : '應收'}：${formulaText(r)}`);
   lines.push(`房東收：${fmtMoney(r.charged)}`);
   return lines;
-}
-
-/** Secondary reference, only with a real bill: how the per-kWh price compares with its average (the legal cap). */
-export function legalText(r) {
-  const { legal } = r;
-  if (!legal) return '';
-  if (r.mode === 'taipower') return `照台電帳單平均電價計算，每度 ${avgText(legal.avg)} 元，就等於合法上限，不會超過。`;
-  return legal.overCap
-    ? `每度 ${fmtCents(r.priceCents)} 元，高於這期台電帳單每度平均電價 ${avgText(legal.avg)} 元。113年7月15日起簽的租約，每度不得超過這個平均電價。`
-    : `每度 ${fmtCents(r.priceCents)} 元，沒有超過這期台電帳單每度平均電價 ${avgText(legal.avg)} 元。`;
 }
 
 /**
@@ -176,7 +165,7 @@ export function landlordMessage(r, { checkLink = '', toolLink = '' } = {}) {
     out.push(`好像比我算的少了 ${fmtMoney(-r.diff)}，怕您算錯吃虧，跟您說一聲。`);
   }
   if (r.reference?.source === 'own') out.push('我手上沒有台電帳單，是用台電累進費率估算的，方便的話想看一下這期帳單的總度數和金額。');
-  if (r.reference?.source === 'estimated') out.push('上面台電帳單金額是我估算的，方便的話想看一下實際帳單。');
+  if (r.reference?.source === 'estimated') out.push('我沒有這期台電帳單的實際金額，方便的話想看一下帳單。');
   out.push('如果是我算錯了，也請跟我說，謝謝您！');
   if (checkLink) out.push(`我的核對明細：${checkLink}`);
   if (toolLink) out.push(`有一個免費工具可以直接照台電帳單分攤各房電費：${toolLink}`);

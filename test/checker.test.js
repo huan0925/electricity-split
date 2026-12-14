@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  toCheckInput, checkAmount, verdictText, detailLines, legalText, landlordMessage, shareText,
+  toCheckInput, checkAmount, verdictText, detailLines, landlordMessage, shareText,
   encodeCheck, decodeCheck, isCheckHash,
 } from '../src/checker.js';
 
@@ -45,17 +45,18 @@ test('Taipower mode: expected = billed kWh × bill average; estimate when the am
   const r = check({ mode: 'taipower', charged: '590', totalKwh: '800', billAmount: '1815' });
   assert.equal(r.expected, 590); // 260 × 1815 / 800 = 589.875
   assert.equal(r.verdict, 'match');
-  assert.match(detailLines(r).join('\n'), /台電每度平均：\$1,815 ÷ 800 度 = 2\.2688 元/);
+  assert.match(detailLines(r).join('\n'), /台電帳單：800 度／\$1,815/);
+  assert.doesNotMatch(detailLines(r).join('\n'), /台電每度平均：|上限/); // no average-price calculation line
   assert.match(detailLines(r).join('\n'), /應收：260 度 × 2\.2688 元（台電平均） = \$590/);
-  assert.match(legalText(r), /就等於合法上限/);
   assert.equal(r.estimate, false);
   // 800 kWh bimonthly non-summer = 240×1.78 + 420×2.26 + 140×3.13 = 1814.6 → $1,815
   const est = check({ mode: 'taipower', charged: '700', totalKwh: '800' });
   assert.equal(est.reference.source, 'estimated');
   assert.equal(est.estimate, true);
   assert.equal(est.expected, 590);
-  assert.match(detailLines(est).join('\n'), /約 \$1,815（依累進費率估算，雙月・非夏月）/);
-  assert.match(landlordMessage(est), /台電帳單金額是我估算的/);
+  assert.match(detailLines(est).join('\n'), /^台電帳單：800 度$/m); // no estimated-bill amount line
+  assert.doesNotMatch(detailLines(est).join('\n'), /約 \$1,815|依累進費率估算|台電每度平均：/);
+  assert.match(landlordMessage(est), /我沒有這期台電帳單的實際金額/);
   assert.equal(est.legal, null); // an estimated bill is not the cap
 });
 
@@ -68,7 +69,6 @@ test('Taipower mode without any bill: progressive estimate on the tenant\'s own 
   assert.equal(r.expected, 472);
   assert.equal(r.verdict, 'match');
   assert.equal(r.legal, null);
-  assert.equal(legalText(r), '');
   assert.equal(verdictText(r), '接近估算：房東收 $472，依台電累進費率估算約 $472');
   const lines = detailLines(r).join('\n');
   assert.match(lines, /沒有台電帳單：用你的度數依台電累進費率估算（雙月・非夏月）/);
@@ -86,15 +86,14 @@ test('Taipower mode without any bill: progressive estimate on the tenant\'s own 
   assert.match(msg, /我手上沒有台電帳單，是用台電累進費率估算的/);
 });
 
-test('legal cap is secondary reference only, and only when the real bill is entered', () => {
+test('legal cap is computed internally only, and only when the real bill is entered', () => {
   const capped = check({ charged: '1300', totalKwh: '800', billAmount: '1815' });
   assert.equal(capped.verdict, 'match'); // correct amount even though the price is over the average
   assert.equal(capped.legal.overCap, true);
-  assert.match(legalText(capped), /高於這期台電帳單每度平均電價 2\.2688 元/);
-  assert.match(legalText(check({ price: '2', charged: '520', totalKwh: '800', billAmount: '1815' })), /沒有超過/);
+  assert.doesNotMatch(detailLines(capped).join('\n'), /上限|平均/);
+  assert.equal(check({ price: '2', charged: '520', totalKwh: '800', billAmount: '1815' }).legal.overCap, false);
   // no bill, or only its kWh: no cap at all
   assert.equal(check().legal, null);
-  assert.equal(legalText(check()), '');
   assert.equal(check({ totalKwh: '800' }).legal, null);
   assert.equal(check({ totalKwh: '800' }).reference, null); // fixed price ignores the bill for the amount
 });
