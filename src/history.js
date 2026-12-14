@@ -1,6 +1,5 @@
 // Billing-period history, kept only in this browser (localStorage). Nothing is uploaded. Pure apart from
 // the `storage` object passed in (window.localStorage in the page, a fake in tests).
-import { MAX_ROOMS } from './calc.js';
 import { dayNumber, nextDay } from './period.js';
 
 export const STORAGE_KEY = 'electricity-split:history:v1';
@@ -12,7 +11,7 @@ const nonNegInt = (x) => Number.isInteger(x) && x >= 0;
 /** Keeps only well-formed entries, so a hand-edited or old store can never break the page. */
 function clean(e) {
   if (!e || typeof e !== 'object' || dayNumber(e.start) === null || dayNumber(e.end) === null) return null;
-  if (!Array.isArray(e.rooms) || e.rooms.length < 1 || e.rooms.length > MAX_ROOMS) return null;
+  if (!Array.isArray(e.rooms) || e.rooms.length < 1) return null;
   const rooms = e.rooms.map((r) => ({ name: str(r?.name), prev: r?.prev, curr: r?.curr, amount: r?.amount }));
   if (!rooms.every((r) => r.name && nonNegInt(r.prev) && nonNegInt(r.curr) && r.curr >= r.prev && nonNegInt(r.amount))) return null;
   return {

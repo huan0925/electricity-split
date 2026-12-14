@@ -496,13 +496,11 @@ function applyEntry(e, { next = false } = {}) {
   if (e.season) field('season').value = e.season;
   roomsEl.replaceChildren();
   for (const room of e.rooms) {
-    addRoom();
-    const row = roomsEl.lastElementChild;
+    const row = addRoom();
     row.querySelector('[data-f="name"]').value = room.name;
     row.querySelector('[data-f="prev"]').value = String(room.prev);
     row.querySelector('[data-f="curr"]').value = String(room.curr);
   }
-  selected = 0;
   update();
   document.getElementById(next ? 'step2' : 'results').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   (next ? field('periodEnd') : null)?.focus({ preventScroll: true });
