@@ -22,6 +22,11 @@ then enter the room readings and read the result.
   the tenant opens it and sees only their bill; nothing is stored on a server, and the fragment is not
   sent to the host. The page recomputes the amount from the link and rejects hand-edited links. The
   combined message with every room is still there.
+- **Billing period on a calendar**: pick the start and end dates; 單月／雙月, 夏月／非夏月 and the period
+  name follow from them. A period crossing 6/1 or 10/1 shows how many days fall in each season.
+- **History on this device only**: 「存下這期」 keeps the readings and amounts in the browser's localStorage
+  (never uploaded). 「開始下一期」 fills each room's 上期讀數 from last period, and the history card shows each
+  room's usage over the last six periods.
 - Shows the Taipower progressive-rate check of the bill, the legal note, a disclaimer and the date
   the rates were verified.
 
@@ -35,7 +40,7 @@ npm test       # node:test — engine, LINE message, form parsing, jsdom UI smok
 ```
 
 You can host it on any static host (e.g. GitHub Pages) by serving the repo root. The only runtime
-files are `index.html`, `styles.css` and `src/*.js`. Nothing leaves the browser.
+files are `index.html`, `styles.css` and `src/*.js`. Nothing leaves the browser; history stays in its localStorage.
 
 ## Updating rates
 

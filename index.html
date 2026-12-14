@@ -14,7 +14,9 @@
     "imports": {
       "./src/calc.js": "./src/calc.js?v=20261213-2008",
       "./src/form.js": "./src/form.js?v=20261213-2008",
+      "./src/history.js": "./src/history.js?v=20261213-2008",
       "./src/message.js": "./src/message.js?v=20261213-2008",
+      "./src/period.js": "./src/period.js?v=20261213-2008",
       "./src/rates.js": "./src/rates.js?v=20261213-2008",
       "./src/share.js": "./src/share.js?v=20261213-2008"
     }
@@ -50,6 +52,14 @@
   <main>
     <section class="card tenant" id="tenant" aria-live="polite" hidden></section>
 
+    <section class="card history" id="history" aria-labelledby="historyTitle" hidden>
+      <h2 class="step-head" id="historyTitle">
+        <svg class="head-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg>
+        這台裝置的電費紀錄
+      </h2>
+      <div id="historyBody"></div>
+    </section>
+
     <form id="form" autocomplete="off" novalidate>
       <section class="card" id="step1">
         <h2 class="step-head"><span class="step-num" aria-hidden="true">1</span>先選怎麼收電費</h2>
@@ -83,9 +93,20 @@
       <section class="card" id="step2" hidden>
         <h2 class="step-head"><span class="step-num" aria-hidden="true">2</span><span id="step2Title">台電帳單</span></h2>
         <p class="lead">拿出台電繳費通知單，照上面的數字填就好。</p>
-        <label>帳期名稱（選填，會寫在訊息標題）
-          <input name="periodLabel" placeholder="例：115年10–11月">
-        </label>
+        <fieldset class="period">
+          <legend>
+            <svg class="legend-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+            帳期（帳單上的計費期間）
+          </legend>
+          <div class="row">
+            <label>開始日<input type="date" name="periodStart"></label>
+            <label>結束日<input type="date" name="periodEnd"></label>
+          </div>
+          <p class="hint" id="periodHint" role="status">選好日期，單／雙月和夏月／非夏月會自動判斷。</p>
+          <label>帳期名稱（會寫在訊息標題） <span class="auto-tag" data-tag-for="periodLabel" hidden>自動</span>
+            <input name="periodLabel" placeholder="選日期後自動產生，也可自己改" data-auto>
+          </label>
+        </fieldset>
         <div class="row">
           <label>抄表週期
             <select name="months">
