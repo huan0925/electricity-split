@@ -7,20 +7,25 @@
   <meta name="format-detection" content="telephone=no">
   <title>分表電費分攤｜台電累進電價</title>
   <meta name="description" content="房東免費工具：依台電帳單分攤各房電費、公共電平分，一鍵傳 LINE 給每位房客。">
-  <link rel="stylesheet" href="styles.css?v=20261214-1314">
+  <!-- Photo recognition (roadmap 5) stays off until both are filled in: the Worker URL and the Turnstile site key
+       (both public). See worker/README.md. -->
+  <meta name="ocr-worker" content="">
+  <meta name="turnstile-sitekey" content="">
+  <link rel="stylesheet" href="styles.css?v=20261214-1307">
   <!-- Cache-busting: `npm run bump` rewrites every ?v= on each deploy; test/assets.test.js checks they agree. -->
   <script type="importmap">
   {
     "imports": {
-      "./src/calc.js": "./src/calc.js?v=20261214-1314",
-      "./src/checker.js": "./src/checker.js?v=20261214-1314",
-      "./src/dom.js": "./src/dom.js?v=20261214-1314",
-      "./src/form.js": "./src/form.js?v=20261214-1314",
-      "./src/history.js": "./src/history.js?v=20261214-1314",
-      "./src/message.js": "./src/message.js?v=20261214-1314",
-      "./src/period.js": "./src/period.js?v=20261214-1314",
-      "./src/rates.js": "./src/rates.js?v=20261214-1314",
-      "./src/share.js": "./src/share.js?v=20261214-1314"
+      "./src/calc.js": "./src/calc.js?v=20261214-1307",
+      "./src/checker.js": "./src/checker.js?v=20261214-1307",
+      "./src/dom.js": "./src/dom.js?v=20261214-1307",
+      "./src/form.js": "./src/form.js?v=20261214-1307",
+      "./src/history.js": "./src/history.js?v=20261214-1307",
+      "./src/message.js": "./src/message.js?v=20261214-1307",
+      "./src/period.js": "./src/period.js?v=20261214-1307",
+      "./src/photo-ocr.js": "./src/photo-ocr.js?v=20261214-1307",
+      "./src/rates.js": "./src/rates.js?v=20261214-1307",
+      "./src/share.js": "./src/share.js?v=20261214-1307"
     }
   }
   </script>
@@ -38,7 +43,7 @@
       </div>
     </div>
     <ul class="trust" aria-label="特色">
-      <li>免費・免註冊</li><li>資料不上傳</li><li>依台電費率</li>
+      <li>免費・免註冊</li><li id="noUpload">資料不上傳</li><li>依台電費率</li>
     </ul>
     <a class="aud-switch" id="tenantCheckLink" href="check.html">我是房客：核對房東收的電費對不對 →</a>
   </header>
@@ -96,6 +101,7 @@
       <section class="card" id="step2" hidden>
         <h2 class="step-head"><span class="step-num" aria-hidden="true">2</span><span id="step2Title">台電帳單</span></h2>
         <p class="lead">拿出台電繳費通知單，照上面的數字填就好。</p>
+        <div class="photo-host" id="billPhoto" hidden></div>
         <fieldset class="period">
           <legend>
             <svg class="legend-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
@@ -142,9 +148,8 @@
 
       <section class="card" id="step3" hidden>
         <h2 class="step-head"><span class="step-num" aria-hidden="true">3</span>抄各房電表</h2>
-        <p class="lead">每間房一列，填上期和本期讀數，度數會自動算。房間數不限，可隨時加減。</p>
+        <p class="lead">每間房一張卡，填上期和本期讀數，度數會自動算。房間數不限，可隨時加減。</p>
         <div id="rooms"></div>
-        <div id="billBar" class="bill-bar" hidden></div>
         <button type="button" id="addRoom" class="secondary wide">＋ 再加一間</button>
         <div class="public">
           <label>公共用電度數 <span class="auto-tag" data-tag-for="publicKwh" hidden>自動</span>
@@ -160,10 +165,10 @@
 
   <footer>
     <p><strong>免責聲明：</strong>本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。</p>
-    <p>資料只在你的瀏覽器中計算，不會上傳。</p>
+    <p id="privacyNote">資料只在你的瀏覽器中計算，不會上傳。</p>
     <p id="rateSource"></p>
   </footer>
 
-  <script type="module" src="src/app.js?v=20261214-1314"></script>
+  <script type="module" src="src/app.js?v=20261214-1307"></script>
 </body>
 </html>

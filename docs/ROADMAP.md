@@ -5,14 +5,22 @@ Each one is a direction, not a spec yet. Grill it, then write a spec, before bui
 
 | # | Item | Role in the product | Status |
 |---|---|---|---|
-| 5 | Meter photo recognition | **Paid feature** | **Paused** (Arlo, 2026-12-14) |
+| 5 | Meter photo recognition | **Paid feature** | Built behind a switch (server API); off until Arlo's keys |
 | 6 | Calendar billing periods with history | Retention | Built (free) |
 | 7 | Tenant-first overcharge checker | **Traffic entry** | Built (free) |
 
-## 5. Meter photo recognition (paid) — paused
-**Paused by Arlo on 2026-12-14.** On-device OCR needs a ~15 MB model, too heavy for a page opened from
-LINE. No OCR code or model is in the repo. Revisit only with a much lighter recogniser or a server API
-with explicit consent.
+## 5. Meter photo recognition (paid): server API, off until configured
+**On-device OCR was paused by Arlo on 2026-12-14** because it needs a ~15 MB model, too heavy for a page
+opened from LINE. **Later the same day Arlo approved the server-API route:** a Cloudflare Worker
+(`worker/`) forwards one shrunk photo to Gemini Flash-Lite. It supports two modes, a sub-meter (`meter`)
+and the Taipower bill (`bill`), and follows the guardrails spec of 2026-12-14: Turnstile, a 5/min per-IP
+limit, a 400/day cap, JPEG/PNG only up to 1 MB, fixed prompts, range-checked answers, and no image
+storage or image logging.
+- The page compresses and redraws each photo (EXIF dropped), asks for consent with the privacy note
+  first, and fills nothing until the landlord confirms or corrects the numbers.
+- Off by default. The buttons appear only when `index.html` has both `<meta name="ocr-worker">` and
+  `<meta name="turnstile-sitekey">`. What Arlo must provide is listed in `worker/README.md`.
+- Free for now (Gemini free tier). Charging is still an open question.
 
 - The landlord photographs each sub-meter (and optionally the Taipower bill). The page reads the
   numbers into the room's 本期讀數 (and total kWh / bill amount), and the landlord confirms each one before it is used.
