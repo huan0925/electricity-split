@@ -278,6 +278,30 @@ dl.summary dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: a
 .room-lines li:last-child { border-bottom: 0; }
 .tenant-stamp { display: flex; justify-content: flex-end; margin-top: 8px; }
 
+/* ── Billing period & history (item 6) ──────────────── */
+.period { border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px 8px; margin: 0 0 6px; background: #FCF9F4; }
+.period legend { display: flex; align-items: center; gap: 6px; font-weight: 700; padding: 0 6px; }
+.legend-icon, .head-icon { width: 22px; height: 22px; fill: none; stroke: var(--brand); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.head-icon { width: 28px; height: 28px; }
+input[type="date"] { min-height: 48px; }
+.warn-text { color: var(--amber-ink); font-weight: 600; }
+.history .lead { margin-top: 6px; }
+.usage-list, .history-list { list-style: none; padding: 0; margin: 0; }
+.usage-row { display: grid; grid-template-columns: minmax(4.5em, 1fr) 2fr auto; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dotted #CFC3B1; }
+.usage-row:last-child { border-bottom: 0; }
+.usage-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-left: 5px solid var(--room-color); padding-left: 8px; }
+.spark { width: 100%; height: 36px; display: block; }
+.spark rect { fill: var(--room-color); opacity: .35; }
+.spark rect.latest { opacity: 1; }
+.usage-kwh { font-family: var(--mono); font-weight: 700; text-align: right; white-space: nowrap; }
+.usage-kwh small { display: block; font-size: .75rem; font-weight: 600; }
+.usage-kwh .up { color: var(--amber-ink); }
+.usage-kwh .down { color: var(--brand-ink); }
+.history-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dotted #CFC3B1; }
+.history-label { flex: 1; min-width: 0; font-weight: 600; }
+.history-label small { display: block; color: var(--muted); font-weight: 400; }
+.history-list .secondary { min-height: 44px; padding: 0 16px; }
+
 /* ── Footer ─────────────────────────────────────────── */
 footer { color: var(--muted); font-size: .84rem; margin: 28px 2px 0; border-top: 1px solid var(--line); padding-top: 10px; }
 

@@ -6,6 +6,8 @@ import {
   avgPriceText, publicKwhText, publicShareText, roomFormulaText, readingsText, reconcileText, complianceText, chargeText,
 } from './message.js';
 import { RATES, seasonForMonth } from './rates.js';
+import { periodInfo, periodSummaryText } from './period.js';
+import { loadHistory, saveEntry, deleteEntry, entryFrom, nextPeriodSeed, usageSeries } from './history.js';
 import {
   roomShareData, shareUrl, roomView, decodeShare, isShareHash, formatRoomMessage, roomTitleText, roomDetailLines,
 } from './share.js';
@@ -70,6 +72,7 @@ function addRoom() {
 // Fields marked data-auto are filled in by the page until the user types their own value;
 // clearing the field hands it back to the page. Only typed values are read as input.
 const AUTO_FIELDS = ['totalKwh', 'billAmount', 'publicKwh'];
+const TYPED_FIELDS = [...AUTO_FIELDS, 'periodLabel'];
 const field = (name) => form.elements.namedItem(name);
 const isManual = (name) => field(name).dataset.manual === '1';
 
@@ -78,7 +81,7 @@ function readRaw() {
   const get = (k) => String(fd.get(k) ?? '');
   const typed = (k) => (isManual(k) ? get(k) : '');
   return {
-    periodLabel: get('periodLabel'),
+    periodLabel: get('periodLabel'), periodStart: get('periodStart'), periodEnd: get('periodEnd'),
     months: get('months'), season: get('season'),
     totalKwh: typed('totalKwh'), billAmount: typed('billAmount'), publicKwh: typed('publicKwh'),
     mode: get('mode'), pricing: get('pricing'), flat: get('flat'), summer: get('summer'), nonSummer: get('nonSummer'),
@@ -156,6 +159,15 @@ function syncAutoFields(raw) {
     el.classList.toggle('auto', isAuto);
     form.querySelector(`[data-tag-for="${name}"]`).hidden = !isAuto;
   }
+  // The period name follows the calendar dates until the landlord types their own.
+  const info = periodInfo(raw.periodStart, raw.periodEnd);
+  const label = field('periodLabel');
+  if (!isManual('periodLabel')) label.value = info.ok ? info.label : '';
+  label.classList.toggle('auto', !isManual('periodLabel') && label.value !== '');
+  form.querySelector('[data-tag-for="periodLabel"]').hidden = isManual('periodLabel') || label.value === '';
+  const periodHint = document.getElementById('periodHint');
+  periodHint.textContent = info.ok || info.message ? periodSummaryText(info) : '選好日期，單／雙月和夏月／非夏月會自動判斷。';
+  periodHint.classList.toggle('warn-text', !info.ok && Boolean(info.message));
   const charge = field('chargeAmount'); // read-only: always total kWh × price, never typed
   charge.value = auto.chargeAmount === null ? '' : String(auto.chargeAmount);
   charge.classList.toggle('auto', charge.value !== '');
@@ -390,7 +402,108 @@ function renderResult(raw) {
     status,
     h('details', {}, h('summary', {}, '預覽合併訊息'), box),
   )));
+  resultsEl.append(renderSave(raw, r));
   return r;
+}
+
+// ── History (item 6): saved only in this browser's localStorage ───────────────────────────────────────
+const store = (() => { try { return window.localStorage; } catch { return null; } })();
+const typedFields = () => Object.fromEntries(TYPED_FIELDS.map((k) => [k, isManual(k)]));
+
+function renderSave(raw, r) {
+  const status = h('p', { class: 'copy-status', role: 'status' });
+  const dated = periodInfo(raw.periodStart, raw.periodEnd).ok;
+  const saved = dated && loadHistory(store).some((e) => e.id === `${raw.periodStart}_${raw.periodEnd}`);
+  return h('div', { class: 'panel save-panel' },
+    h('h3', { class: 'section-title' }, '存到這台裝置'),
+    h('p', { class: 'hint' }, dated
+      ? '存下這期的讀數和金額，下一期打開就會自動帶入上期讀數，也能看各房用電的變化。只存在這個瀏覽器，不會上傳。'
+      : '先在步驟 2 選好帳期的開始日和結束日，才能存成紀錄。'),
+    h('button', { type: 'button', class: 'primary wide', id: 'saveHistory', disabled: !dated || !store, onclick: () => {
+      const res = saveEntry(store, entryFrom(raw, typedFields(), r));
+      status.textContent = res.ok ? `已存好「${raw.periodLabel.trim() || raw.periodStart}」，共 ${res.list.length} 期紀錄。` : res.message;
+      if (res.ok) renderHistory();
+    } }, saved ? '更新這期紀錄' : '存下這期'),
+    status);
+}
+
+/** Small bar chart per room: own kWh over the saved periods, oldest left. */
+function usageChart(series) {
+  const W = 120; const H = 36; const n = series.periods.length;
+  const max = Math.max(1, ...series.rooms.flatMap((x) => x.kwh.filter((k) => k !== null)));
+  const bw = W / Math.max(n, 1);
+  return series.rooms.map((room, i) => {
+    const last = room.kwh.at(-1);
+    const prev = room.kwh.at(-2);
+    const change = last !== null && prev != null ? last - prev : null;
+    const aria = `${room.name} 各期用電：${room.kwh.map((k, j) => `${series.periods[j].label} ${k === null ? '無' : `${fmtInt(k)} 度`}`).join('，')}`;
+    return h('li', { class: 'usage-row', style: `--room-color:${roomColor(i)}` },
+      h('span', { class: 'usage-name' }, room.name),
+      s('svg', { class: 'spark', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': aria },
+        room.kwh.map((k, j) => k !== null && s('rect', {
+          x: j * bw + 2, width: Math.max(bw - 4, 2), y: H - Math.max((k / max) * H, 2), height: Math.max((k / max) * H, 2), rx: 2,
+          class: j === n - 1 ? 'latest' : '',
+        }))),
+      h('span', { class: 'usage-kwh' }, last === null ? '—' : `${fmtInt(last)} 度`,
+        change !== null && change !== 0 && h('small', { class: change > 0 ? 'up' : 'down' }, `${change > 0 ? '+' : '−'}${fmtInt(Math.abs(change))}`)));
+  });
+}
+
+function renderHistory() {
+  const card = document.getElementById('history');
+  const list = loadHistory(store);
+  card.hidden = list.length === 0 || isShareHash(location.hash);
+  if (!list.length) { document.getElementById('historyBody').replaceChildren(); return; }
+  const latest = list[0];
+  const series = usageSeries(list);
+  document.getElementById('historyBody').replaceChildren(
+    h('p', { class: 'lead' }, `上一期：${latest.label || latest.start}，${latest.rooms.length} 間${latest.collected === null ? '' : `，合計 ${fmtMoney(latest.collected)}`}。`),
+    h('button', { type: 'button', class: 'primary wide', id: 'startNext', onclick: () => applyEntry(nextPeriodSeed(latest), { next: true }) },
+      '開始下一期（自動帶入上期讀數）'),
+    h('p', { class: 'receipt-rule' }, `各房用電變化（最近 ${series.periods.length} 期）`),
+    h('ul', { class: 'usage-list' }, usageChart(series)),
+    h('details', {},
+      h('summary', {}, `全部紀錄（${list.length} 期）`),
+      h('ul', { class: 'history-list' }, list.map((e) => h('li', {},
+        h('span', { class: 'history-label' }, e.label || `${e.start}–${e.end}`,
+          h('small', {}, `${e.rooms.length} 間・${e.collected === null ? '' : fmtMoney(e.collected)}`)),
+        h('button', { type: 'button', class: 'secondary', onclick: () => applyEntry(e) }, '打開'),
+        h('button', { type: 'button', class: 'remove', 'aria-label': `刪除 ${e.label || e.start} 的紀錄`, onclick: () => {
+          if (!window.confirm(`刪除「${e.label || e.start}」這期紀錄？`)) return;
+          deleteEntry(store, e.id);
+          renderHistory();
+          update();
+        } }, icon('close'))))),
+      h('p', { class: 'hint' }, '紀錄只存在這個瀏覽器；清除瀏覽資料或換手機就不見了。')),
+  );
+}
+
+/** Fills the form from a saved period (or a next-period seed) and re-renders. */
+function applyEntry(e, { next = false } = {}) {
+  const set = (name, value, manual = false) => {
+    const el = field(name);
+    el.value = value ?? '';
+    if (el.hasAttribute('data-auto')) el.dataset.manual = manual && el.value ? '1' : '';
+  };
+  form.querySelector(`input[name="mode"][value="${e.mode}"]`).checked = true;
+  form.querySelector(`input[name="pricing"][value="${e.pricing}"]`).checked = true;
+  for (const k of ['flat', 'summer', 'nonSummer']) set(k, e[k]);
+  set('periodStart', e.start);
+  set('periodEnd', e.end);
+  set('periodLabel', next ? '' : e.label, !next && e.labelManual);
+  for (const k of AUTO_FIELDS) set(k, next ? '' : e[k], true);
+  field('months').value = String(e.months);
+  if (e.season) field('season').value = e.season;
+  roomsEl.replaceChildren();
+  for (const room of e.rooms) {
+    const row = addRoom();
+    row.querySelector('[data-f="name"]').value = room.name;
+    row.querySelector('[data-f="prev"]').value = String(room.prev);
+    row.querySelector('[data-f="curr"]').value = String(room.curr);
+  }
+  update();
+  document.getElementById(next ? 'step2' : 'results').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  (next ? field('periodEnd') : null)?.focus({ preventScroll: true });
 }
 
 const pageBase = () => `${location.origin}${location.pathname}`;
@@ -426,6 +539,7 @@ function renderTenant() {
   form.hidden = shared;
   document.getElementById('progress').hidden = shared;
   document.querySelector('header .trust').hidden = shared;
+  renderHistory();
   if (!shared) { update(); return; }
   resultsEl.hidden = true;
   const v = decodeShare(location.hash);
@@ -476,6 +590,7 @@ async function copy(text, box, status, done = '已複製，貼到 LINE 即可。
 function update() {
   const raw = readRaw();
   syncAutoFields(raw);
+  raw.periodLabel = field('periodLabel').value; // the auto label is written by syncAutoFields
   syncVisibility(raw);
   syncProgress(raw, renderResult(raw));
 }
@@ -488,11 +603,23 @@ document.getElementById('addRoom').addEventListener('click', () => {
   row.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   row.querySelector('[data-f="prev"]').focus({ preventScroll: true });
 });
+/** Picking the period's dates sets 單／雙月 and the season; both stay editable afterwards. */
+function applyPeriodDates() {
+  const info = periodInfo(field('periodStart').value, field('periodEnd').value);
+  if (!info.ok) return;
+  field('months').value = String(info.months);
+  field('season').value = info.season;
+}
+const isDateField = (el) => el.name === 'periodStart' || el.name === 'periodEnd';
 form.addEventListener('input', (e) => {
   if (e.target.hasAttribute?.('data-auto')) e.target.dataset.manual = e.target.value.trim() ? '1' : '';
+  if (isDateField(e.target)) applyPeriodDates();
   update();
 });
-form.addEventListener('change', update);
+form.addEventListener('change', (e) => {
+  if (isDateField(e.target)) applyPeriodDates();
+  update();
+});
 form.addEventListener('submit', (e) => e.preventDefault());
 for (let i = 0; i < 3; i++) addRoom();
 window.addEventListener('hashchange', renderTenant);

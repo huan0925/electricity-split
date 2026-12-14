@@ -10,7 +10,8 @@ reconciled to the bill, ready to paste into LINE. Not a rent system.
 ## Inputs
 | Field | Rule |
 |---|---|
-| Period label | Free text, e.g. `115年10–11月`. Optional. |
+| Period dates | 開始日 / 結束日 (`<input type="date">`, inclusive), optional. Set months (≤ 45 days → 1) and season (more days wins, tie → nonSummer); > 70 days or end < start is an error shown under the dates. Added in roadmap item 6. |
+| Period label | Auto `115年10/15–12/14` from the dates; free text overrides. Optional. |
 | Billing months | 1 or 2 (default 2). |
 | Season | `summer` / `nonSummer` (default: nonSummer for Oct–May, summer for Jun–Sep, based on today). Shown for `taipower` and for `seasonal` custom pricing; hidden for `flat` custom pricing (it then only drives the Taipower-bill estimate, and messages do not name a season for an entered bill). |
 | Bill total kWh | Integer ≥ 1. Auto-filled as Σ room kWh + public kWh when only public kWh is entered. |
@@ -70,7 +71,7 @@ invalid price; bill amount non-integer or negative.
 本工具僅供試算參考，不構成法律意見，實際應以台電帳單及契約為準。
 
 ## Non-goals (v1)
-Bill straddling seasons by day proration; vacant rooms; time-of-use tariffs; storage/history; accounts; LINE API.
+Bill straddling seasons by day proration; vacant rooms; time-of-use tariffs; accounts; LINE API. (History in localStorage was added by roadmap item 6.)
 
 ## Verification
 `npm test` (node:test) must prove, with hand-computed expected numbers:
