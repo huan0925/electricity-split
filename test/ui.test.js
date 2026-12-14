@@ -209,14 +209,27 @@ test('step 3: each room row has a colour dot and the bill proportion bar splits 
   assert.equal(bar.querySelector('.bar span').style.width, '25%');
 });
 
-test('result is a receipt with a compliance stamp in Taipower mode', () => {
+// Arlo: no compliance stamp; per-room LINE sharing comes right after the receipt; the Taipower tier
+// calculation is supplementary, collapsed at the end.
+test('result: receipt without a stamp, then the per-room LINE section, Taipower tiers collapsed last', () => {
   const receipt = $('#results .receipt');
   assert.ok(receipt);
   assert.ok(receipt.querySelector('.hero-amount'));
   assert.equal(receipt.querySelectorAll('.room-card').length, 3);
-  const st = receipt.querySelector('.stamp');
-  assert.ok(st.classList.contains('legal'));
-  assert.match(st.textContent, /合法收費.*依台電均價・未加價/);
+  assert.equal(doc.querySelector('.stamp'), null);
+  assert.equal($('.banner.warn'), null);
+  const sections = [...$('#results').children];
+  const at = (sel) => sections.findIndex((el) => el.matches(sel));
+  assert.equal(at('.share-panel'), at('.receipt-wrap') + 1, 'LINE section directly after the receipt');
+  assert.equal($('.share-panel h3').textContent, '傳給每位房客');
+  const tiers = $('#results > details.tiers');
+  assert.ok(tiers, 'tier calculation is a collapsible <details>');
+  assert.equal(tiers.open, false);
+  assert.equal(sections.at(-1), tiers, 'tier calculation is last');
+  assert.match(tiers.querySelector('summary').textContent, /^參考：台電帳單怎麼算出來的/);
+  const room = $('.room-share');
+  assert.equal(room.querySelector('a.line-btn').textContent, '用 LINE 傳給 A');
+  assert.match(room.querySelector('.share-kwh').textContent, /自用 200 度 ＋ 公共 25 度/);
 });
 
 test('LINE buttons open LINE share with exactly the copied message', () => {
@@ -312,9 +325,9 @@ test('custom year-round overcharge shows the warning numbers', () => {
   assert.ok(warn, 'warning banner shown');
   assert.match(warn.textContent, /每度 5 元高於台電當期每度平均電價 2\.2688 元（每度多收 2\.7313 元），本期合計比帳單多收 \$2,185/);
   assert.match(warn.textContent, /每度最高可收 2\.26 元/);
-  const st = $('#results .receipt .stamp');
-  assert.ok(st.classList.contains('over'));
-  assert.match(st.textContent, /超過上限.*每度多收 2\.7313 元/);
+  assert.match(warn.querySelector('.banner-title').textContent, /^注意：每度價格超過合法上限/);
+  assert.equal(warn.nextElementSibling, $('#results .receipt-wrap'), 'warning sits above the receipt');
+  assert.equal(doc.querySelector('.stamp'), null);
 });
 
 test('overcharge note offers a one-tap fix to the legal max, and the chart shows the price line', () => {
@@ -325,7 +338,7 @@ test('overcharge note offers a one-tap fix to the legal max, and the chart shows
   fix.click();
   assert.equal($('[name="flat"]').value, '2.26');
   assert.equal($('.banner.warn'), null);
-  assert.match($('.banner.ok').textContent, /價格在合法範圍內/);
+  assert.match($('.compliance-ok').textContent, /^符合上限：每度 2\.26 元/);
   type($('[name="flat"]'), '5');
   assert.ok($('.banner.warn'));
 });
@@ -334,7 +347,7 @@ test('custom mode: the Taipower bill changes only the cap check, never what room
   const bill = $('[name="billAmount"]');
   type(bill, '4000'); // cap 4000 / 800 = 5 → $5 is now allowed
   assert.equal($('.banner.warn'), null);
-  assert.match($('.banner.ok').textContent, /符合上限：每度 5 元 ≤ 台電當期每度平均電價 5 元/);
+  assert.match($('.compliance-ok').textContent, /符合上限：每度 5 元 ≤ 台電當期每度平均電價 5 元/);
   assert.match($('#lineAll').value, /【A】\$1,125/);
   assert.equal($('[name="chargeAmount"]').value, '4000');
   type(bill, ''); // back to the estimate
@@ -348,21 +361,19 @@ test('custom price at the legal max shows compliance instead', () => {
   type($('[name="flat"]'), '2.26');
   assert.equal($('[name="chargeAmount"]').value, '1808'); // 800 × 2.26
   assert.equal($('.banner.warn'), null);
-  assert.match($('.banner.ok').textContent, /符合上限：每度 2\.26 元 ≤ 台電當期每度平均電價 2\.2688 元/);
-  const st = $('#results .receipt .stamp');
-  assert.ok(st.classList.contains('legal'));
-  assert.match(st.textContent, /合法收費.*每度 2\.26 ≤ 2\.2688 元/);
+  assert.match($('.compliance-ok').textContent, /符合上限：每度 2\.26 元 ≤ 台電當期每度平均電價 2\.2688 元/);
+  assert.equal(doc.querySelector('.stamp'), null);
 });
 
 test('switching method keeps entered data; a leftover custom price never affects Taipower amounts', () => {
   choose('mode', 'taipower');
   assert.equal($('.banner.warn'), null);
-  assert.equal($('.banner.ok'), null);
+  assert.equal($('.compliance-ok'), null);
   assert.match(results(), /合計 \$1,815 ＝ 台電帳單 \$1,815/);
   assert.match($('#lineAll').value, /【A】\$510/);
   choose('mode', 'custom');
   assert.equal($('[name="flat"]').value, '2.26');
-  assert.match($('.banner.ok').textContent, /每度 2\.26 元/);
+  assert.match($('.compliance-ok').textContent, /每度 2\.26 元/);
 });
 
 test('seasonal pricing toggles inputs and uses the season price', () => {

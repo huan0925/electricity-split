@@ -41,8 +41,8 @@ test('shared link shows only that room, with no calculator and no other rooms', 
   assert.equal($('#tenantCheckLink').hidden, true);
   assert.ok([...doc.querySelectorAll('#tenant a')].some((a) => a.getAttribute('href') === 'check.html'), 'tenant bill links the overcharge checker');
   assert.ok($('#tenant .receipt'), 'tenant bill is a receipt');
-  assert.ok($('#tenant .stamp.legal'), 'Taipower-mode bill carries the compliance stamp');
-  assert.match($('#tenant .stamp').textContent, /合法收費/);
+  assert.equal($('#tenant .stamp'), null, 'no compliance stamp');
+  assert.equal($('#tenant .over-warning'), null, 'Taipower mode is never over the cap');
   [...doc.querySelectorAll('#tenant button')].find((b) => b.textContent.includes('複製')).click();
   await new Promise((res) => setTimeout(res, 0));
   assert.match(copied.at(-1), /應繳：\$624/);
@@ -55,7 +55,7 @@ test('a tampered link shows an error, never a bill', () => {
   assert.doesNotMatch($('#tenant').textContent, /應繳/);
 });
 
-test('an over-cap custom-price link shows the over-cap stamp', () => {
+test('an over-cap custom-price link shows a clear warning, no stamp', () => {
   const over = computeSplit({
     months: 2, season: 'nonSummer', totalKwh: 800, billAmount: 1815, publicKwh: null, mode: 'custom',
     custom: { pricing: 'flat', flat: '5', summer: '', nonSummer: '' },
@@ -64,8 +64,8 @@ test('an over-cap custom-price link shows the over-cap stamp', () => {
   assert.ok(over.ok);
   window.location.hash = new URL(shareUrl('https://example.test/es/', roomShareData(over, 0))).hash;
   window.dispatchEvent(new window.HashChangeEvent('hashchange'));
-  assert.ok($('#tenant .stamp.over'));
-  assert.match($('#tenant .stamp').textContent, /超過上限.*每度多收 2\.7313 元/);
+  assert.equal($('#tenant .stamp'), null);
+  assert.match($('#tenant .over-warning').textContent, /^注意：這期每度 5 元，超過台電當期每度平均電價 2\.2688 元（合法上限），每度多收 2\.7313 元/);
 });
 
 test('clearing the fragment returns to the calculator', () => {

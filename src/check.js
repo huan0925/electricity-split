@@ -6,7 +6,7 @@ import {
 } from './checker.js';
 import { fmtCents, fmtMoney, fmtRatio } from './message.js';
 import { seasonForMonth } from './rates.js';
-import { h, s, copy, lineShareUrl, pageBase, stampEl, receiptHead, today } from './dom.js';
+import { h, s, copy, lineShareUrl, pageBase, receiptHead, today } from './dom.js';
 import { toInt } from './form.js';
 
 const form = document.getElementById('checkForm');
@@ -35,13 +35,6 @@ function syncEstimate(raw) {
   }
   el.classList.toggle('auto', !manual && el.value !== '');
   form.querySelector('[data-tag-for="billAmount"]').hidden = manual || el.value === '';
-}
-
-function stampFor(r) {
-  if (r.verdict === 'over') return stampEl('over', '超過上限', `每度多收 ${fmtRatio(r.excessNum, r.excessDen, 4)} 元`);
-  if (r.verdict === 'legal') return stampEl('legal', '合法收費', `每度 ${fmtCents(r.priceCents)} ≤ ${fmtRatio(r.cap.num, r.cap.den, 4)} 元`);
-  const title = { likelyOver: '很可能超過', likelyLegal: '很可能合法' }[r.verdict] ?? '需看帳單';
-  return stampEl('maybe', title, '填帳單後確定');
 }
 
 /** Two bars on one scale: what the landlord charges per kWh vs the bill's average (the cap). */
@@ -95,9 +88,10 @@ function render() {
   const children = [head,
     h('div', { class: 'receipt-wrap' }, h('article', { class: 'receipt', 'aria-label': '電費合法檢查' },
       receiptHead('電費合法檢查', `查核 ${today()}`),
-      h('p', { class: `verdict ${r.verdict}` }, verdictText(r)),
+      h('p', { class: `verdict ${r.verdict}`, role: r.verdict === 'over' ? 'alert' : null },
+        r.verdict === 'over' ? `注意：${verdictText(r)}` : verdictText(r)),
       compareBars(r),
-      h('div', { class: 'hero' }, ...hero(r), stampFor(r)),
+      h('div', { class: 'hero' }, ...hero(r)),
       h('ul', { class: 'room-lines' }, detailLines(r).map((line) => h('li', {}, line))),
       r.reference?.source === 'estimated' && h('p', { class: 'receipt-note' }, '* 帳單金額是依台電累進費率估算；實際帳單不同時請在上方改成帳單金額。'),
       h('p', { class: 'lease-note' }, leaseText(r.lease)),

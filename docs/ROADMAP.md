@@ -46,10 +46,10 @@ with explicit consent.
 ## 7. Tenant-first overcharge checker (traffic entry)
 - A page for tenants: enter the per-kWh price you are charged plus your building's Taipower bill (or
   just total kWh, using the progressive-rate estimate). It answers whether the price is over the legal cap
-  (當期每度平均電價) and by how much, and shows the same compliance / over-cap stamp as the receipt.
+  (當期每度平均電價) and by how much, and says so in plain text (a clear warning when over).
 - Traffic entry: tenants search for "電費 每度 合法" far more often than landlords look for a splitter.
   The result invites them to send the landlord this tool, which brings landlords in.
-- Reuses `calc.js` (progressive charge, cap) and the receipt + stamp UI; no new maths.
+- Reuses `calc.js` (progressive charge, cap) and the receipt UI; no new maths.
 - Open questions: tone (inform, not accuse); lease-date caveat (only leases signed on or after 113-07-15);
   a standalone URL for SEO, and how to share it.
 
@@ -62,7 +62,8 @@ with explicit consent.
 - Result is instant: with total kWh → exact verdict against 當期每度平均電價 (same exact integer test as
   `calc.js`), per-kWh excess, max legal price, and this period's overpayment (your kWh × price − your kWh ×
   average). Without the bill → "很可能超過／很可能合法／要看帳單" against the average for a typical 2–5 room
-  house (300–1,000 kWh a month), never an outright "illegal". Receipt + stamp UI reused (grey stamp when unsure).
+  house (300–1,000 kWh a month), never an outright "illegal". Receipt UI reused. Arlo (2026-12-14): no compliance stamp anywhere; over the cap shows a
+  clear 「注意：」 warning instead.
 - Polite LINE message to the landlord: asks, never accuses, offers "如果是我算錯了"; for a pre-113-07-15 lease
   it asks to discuss instead of citing the rule; without a bill it only asks to see the bill. It links the
   free splitter (the landlord acquisition loop) and this check. No message when the price is legal.

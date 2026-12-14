@@ -11,7 +11,7 @@ import { loadHistory, saveEntry, deleteEntry, entryFrom, nextPeriodSeed, usageSe
 import {
   roomShareData, shareUrl, roomView, decodeShare, isShareHash, formatRoomMessage, roomTitleText, roomDetailLines,
 } from './share.js';
-import { h, s, icon, copy, lineShareUrl, pageBase, stampEl, receiptHead, today } from './dom.js';
+import { h, s, icon, copy, lineShareUrl, pageBase, receiptHead, today } from './dom.js';
 
 const form = document.getElementById('form');
 const roomsEl = document.getElementById('rooms');
@@ -231,25 +231,22 @@ function tierChart(r) {
 function renderTiers(r) {
   const p = r.progressive;
   const diff = r.billDiff === null ? '' : r.billDiff === 0 ? '（與帳單相符）' : `（帳單 ${r.billDiff > 0 ? '多' : '少'} ${fmtMoney(Math.abs(r.billDiff))}）`;
-  return h('div', { class: 'panel tiers' },
-    h('h3', { class: 'section-title' }, '台電帳單怎麼算出來的'),
+  return h('details', { class: 'tiers' },
+    h('summary', {}, `參考：台電帳單怎麼算出來的（試算 ${fmtMoney(p.total)}${diff}）`),
     h('p', { class: 'hint' }, '電費是「累進」的：用得越多，後面每一度越貴。每一階的面積就是那一段的電費。'),
     tierChart(r),
-    h('details', {},
-      h('summary', {}, `台電累進費率試算：${fmtMoney(p.total)}${diff}`),
-      h('table', {},
-        h('thead', {}, h('tr', {}, h('th', {}, '級距（度）'), h('th', {}, '度數'), h('th', {}, '每度'), h('th', {}, '金額'))),
-        h('tbody', {},
-          p.rows.map((t) => h('tr', {},
-            h('td', {}, t.to === null ? `${fmtInt(t.from)} 以上` : `${fmtInt(t.from)}–${fmtInt(t.to)}`),
-            h('td', {}, fmtInt(t.kwh)), h('td', {}, fmtCents(t.rateCents)), h('td', {}, fmtCents(t.amountCents)))),
-          h('tr', { class: 'total-row' }, h('td', {}, '合計（四捨五入）'), h('td', {}, fmtInt(r.totalKwh)), h('td', {}), h('td', {}, fmtMoney(p.total))),
-        ),
+    h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, '級距（度）'), h('th', {}, '度數'), h('th', {}, '每度'), h('th', {}, '金額'))),
+      h('tbody', {},
+        p.rows.map((t) => h('tr', {},
+          h('td', {}, t.to === null ? `${fmtInt(t.from)} 以上` : `${fmtInt(t.from)}–${fmtInt(t.to)}`),
+          h('td', {}, fmtInt(t.kwh)), h('td', {}, fmtCents(t.rateCents)), h('td', {}, fmtCents(t.amountCents)))),
+        h('tr', { class: 'total-row' }, h('td', {}, '合計（四捨五入）'), h('td', {}, fmtInt(r.totalKwh)), h('td', {}), h('td', {}, fmtMoney(p.total))),
       ),
-      h('p', { class: 'hint' }, r.mode === 'custom'
-        ? '此試算只用來估計台電帳單；合法上限以上方台電帳單金額為準，各房收費依你的每度價格。'
-        : '夏月／非夏月跨期帳單台電會依天數分算，此試算以所選季別計；分攤一律以上方帳單金額為準。'),
     ),
+    h('p', { class: 'hint' }, r.mode === 'custom'
+      ? '此試算只用來估計台電帳單；合法上限以上方台電帳單金額為準，各房收費依你的每度價格。'
+      : '夏月／非夏月跨期帳單台電會依天數分算，此試算以所選季別計；分攤一律以上方帳單金額為準。'),
   );
 }
 
@@ -263,11 +260,9 @@ function useLegalMax(r) {
 
 function renderCompliance(r) {
   const text = complianceText(r);
-  if (!r.compliance.overcharge) {
-    return h('div', { class: 'banner ok' }, h('strong', { class: 'banner-title' }, '每度價格在合法範圍內'), text);
-  }
-  return h('div', { class: 'banner warn' },
-    h('strong', { class: 'banner-title' }, '每度價格超過合法上限，調整一下就好'),
+  if (!r.compliance.overcharge) return h('p', { class: 'compliance-ok' }, text);
+  return h('div', { class: 'banner warn', role: 'alert' },
+    h('strong', { class: 'banner-title' }, '注意：每度價格超過合法上限，傳給房客前請先調整'),
     text,
     r.cap.maxLegalCents > 0 && h('button', { type: 'button', onclick: () => useLegalMax(r) },
       `改成每度 ${fmtCents(r.cap.maxLegalCents)} 元（合法上限）`),
@@ -286,20 +281,6 @@ function usageBar(r) {
       segs.map((x) => h('li', {}, h('span', { class: 'swatch', style: `background:${x.color}` }), `${x.label} ${fmtInt(x.kwh)} 度`)),
       h('li', {}, h('span', { class: 'swatch public-fill' }), `公共 ${fmtInt(r.publicKwh)} 度`)),
   ];
-}
-
-/**
- * The receipt's ink stamp. Taipower mode charges the bill's own average price, so it is legal by
- * construction; custom mode is legal when price ≤ that average.
- */
-function stamp(v) {
-  const over = v.mode === 'custom' && v.compliance.overcharge;
-  const sub = v.mode !== 'custom'
-    ? '依台電均價・未加價'
-    : over
-      ? `每度多收 ${fmtRatio(v.compliance.excessNum, v.compliance.excessDen, 4)} 元`
-      : `每度 ${fmtCents(v.priceCents)} ≤ ${avgPriceText(v)} 元`;
-  return stampEl(over ? 'over' : 'legal', over ? '超過上限' : '合法收費', sub);
 }
 
 function roomCard(r, room, i, maxEff) {
@@ -339,6 +320,7 @@ function renderResult(raw) {
   const maxEff = Math.max(...r.rooms.map((x) => x.effectiveKwh));
   const referenceLabel = r.reference.source === 'bill' ? '台電帳單金額' : custom ? '台電帳單金額（累進費率估算）' : '帳單金額（累進費率估算）';
   const period = raw.periodLabel.trim();
+  if (custom && r.compliance.overcharge) resultsEl.append(renderCompliance(r));
   resultsEl.append(h('div', { class: 'receipt-wrap' }, h('article', { class: 'receipt', 'aria-label': '電費分攤收據' },
     receiptHead('電費分攤明細', `${period ? `${period}・` : ''}開立 ${today()}`),
     h('dl', { class: 'summary' },
@@ -359,20 +341,18 @@ function renderResult(raw) {
     h('div', { class: 'hero' },
       h('p', { class: 'hero-label' }, custom ? `本期 ${r.roomCount} 間應收合計` : `本期 ${r.roomCount} 間電費合計`),
       h('p', { class: 'hero-amount' }, fmtMoney(r.collected)),
-      h('p', { class: 'reconcile' }, reconcileText(r)),
-      stamp(r)),
+      h('p', { class: 'reconcile' }, reconcileText(r))),
     h('p', { class: 'receipt-foot' }, `費率依據：${RATES.name}（查核日 ${RATES.verifiedOn}）`),
   )));
-  if (custom) resultsEl.append(renderCompliance(r));
-  resultsEl.append(renderTiers(r));
+  if (custom && !r.compliance.overcharge) resultsEl.append(renderCompliance(r));
 
   const text = formatLineMessage(r, { periodLabel: raw.periodLabel });
   const box = h('textarea', { readonly: true, id: 'lineAll', 'aria-label': '全部房間 LINE 訊息內容' });
   box.value = text;
   const status = h('p', { class: 'copy-status', role: 'status' });
-  resultsEl.append(h('div', { class: 'panel share-panel' },
-    h('h3', { class: 'section-title' }, '傳給每位房客'),
-    h('p', { class: 'hint' }, '每間只看得到自己的金額、度數和算式。按「用 LINE 傳」選房客就能送出；連結打開是一張清楚的收據，資料都在連結裡，不會存到任何伺服器。'),
+  resultsEl.append(h('section', { class: 'share-panel', 'aria-labelledby': 'shareTitle' },
+    h('h3', { class: 'share-title', id: 'shareTitle' }, '傳給每位房客'),
+    h('p', { class: 'hint' }, '每間只看得到自己的金額、度數和算式。按「用 LINE 傳給」選房客就能送出；連結打開是一張清楚的收據，資料都在連結裡，不會存到任何伺服器。'),
     ...r.rooms.map((_, i) => renderRoomShare(r, i, raw.periodLabel)),
     h('div', { class: 'combined' },
     h('h3', { class: 'section-title' }, '全部房間合併成一則'),
@@ -383,7 +363,7 @@ function renderResult(raw) {
     status,
     h('details', {}, h('summary', {}, '預覽合併訊息'), box),
   )));
-  resultsEl.append(renderSave(raw, r));
+  resultsEl.append(renderSave(raw, r), renderTiers(r));
   return r;
 }
 
@@ -498,8 +478,9 @@ function renderRoomShare(r, i, periodLabel) {
   const status = h('p', { class: 'copy-status', role: 'status' });
   return h('article', { class: 'room-share', style: `--room-color:${roomColor(i)}` },
     h('p', { class: 'share-head' }, h('span', { class: 'name' }, view.room.name), h('span', { class: 'money' }, fmtMoney(view.room.amount))),
+    h('p', { class: 'share-kwh' }, `自用 ${fmtInt(view.room.kwh)} 度 ＋ 公共 ${publicShareText(view)} 度`),
     h('div', { class: 'btn-row' },
-      h('a', { class: 'btn line-btn', href: lineShareUrl(text), target: '_blank', rel: 'noopener', 'aria-label': `用 LINE 傳給 ${view.room.name}` }, '用 LINE 傳'),
+      h('a', { class: 'btn line-btn', href: lineShareUrl(text), target: '_blank', rel: 'noopener' }, `用 LINE 傳給 ${view.room.name}`),
       h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '複製訊息'),
       h('button', { type: 'button', class: 'secondary', onclick: () => copy(link, linkBox, status, '已複製連結。') }, '複製連結'),
     ),
@@ -538,13 +519,15 @@ function renderTenant() {
       receiptHead('房東傳來的電費明細', v.periodLabel || '本期電費'),
       h('h2', { class: 'receipt-room' }, roomTitleText(v)),
       h('p', { class: 'amount' }, h('span', {}, '應繳 '), h('strong', {}, fmtMoney(v.room.amount))),
+      v.mode === 'custom' && v.compliance.overcharge && h('p', { class: 'over-warning', role: 'alert' },
+        `注意：這期每度 ${fmtCents(v.priceCents)} 元，超過台電當期每度平均電價 ${avgPriceText(v)} 元（合法上限），`
+        + `每度多收 ${fmtRatio(v.compliance.excessNum, v.compliance.excessDen, 4)} 元。113年7月15日起簽訂的租約適用此上限。`),
       h('div', { class: 'split-viz', style: `--room-color:${roomColor(0)}` },
         h('div', { class: 'meter', 'aria-hidden': 'true' },
           h('span', { class: 'own', style: `width:${pct(v.room.kwh, eff)}` }),
           h('span', { class: 'public-fill', style: `width:${pct(share, eff)}` })),
         h('p', { class: 'meter-key' }, `你的用電 ${fmtInt(v.room.kwh)} 度 ＋ 公共分攤 ${publicShareText(v)} 度`)),
       h('ul', { class: 'room-lines' }, roomDetailLines(v).map((line) => h('li', {}, line))),
-      h('div', { class: 'tenant-stamp' }, stamp(v)),
     )),
     h('button', { type: 'button', class: 'secondary wide', onclick: () => copy(text, null, status) }, '複製這份明細'),
     status,

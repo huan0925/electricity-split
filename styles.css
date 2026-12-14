@@ -158,7 +158,7 @@ button:focus-visible, .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px 
 .icon { width: 20px; height: 20px; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .btn-row > * { flex: 1 1 120px; }
-.btn-row > .line-btn { flex-basis: 100%; font-size: 1.1rem; }
+.btn-row > .line-btn { flex-basis: 100%; font-size: 1.15rem; min-height: 58px; }
 .copy-status { min-height: 1.4em; font-size: .9rem; color: var(--brand-ink); font-weight: 600; margin: 6px 0 0; }
 
 /* ── Results ────────────────────────────────────────── */
@@ -170,10 +170,10 @@ button:focus-visible, .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px 
 
 .banner { border-radius: 16px; padding: 16px; margin: 18px 0; border-left: 6px solid; }
 .banner .banner-title { display: block; font-size: 1.08rem; margin-bottom: 4px; }
-.banner.warn { background: var(--amber-soft); border-color: var(--amber); color: var(--amber-ink); }
-.banner.ok { background: var(--ok-soft); border-color: var(--brand); color: var(--brand-ink); }
+.banner.warn { background: #FBEAE7; border-color: #C0392B; color: #8E2A1F; }
+.compliance-ok { margin: 12px 2px 0; font-size: .88rem; color: var(--brand-ink); }
 .banner button { margin-top: 10px; width: 100%; }
-.banner.warn button { background: var(--amber); color: var(--ink); }
+.banner.warn button { background: #C0392B; color: #fff; }
 
 
 .stack { display: flex; height: 22px; border-radius: 999px; overflow: hidden; margin: 18px 0 6px; background: var(--line); }
@@ -188,7 +188,8 @@ button:focus-visible, .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px 
 
 
 /* Progressive tier staircase */
-.tiers { margin: 8px 0; }
+.tiers { margin: 32px 0 0; padding-top: 6px; border-top: 1px solid var(--line); font-size: .92rem; }
+.tiers > summary { color: var(--muted); font-weight: 600; font-size: .92rem; }
 .tier-chart { width: 100%; height: auto; display: block; overflow: visible; }
 .tier-chart text { font-size: 13px; fill: var(--muted); font-family: inherit; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; }
 .tier-chart .rate-label { fill: var(--ink); font-weight: 700; font-size: 14px; }
@@ -212,12 +213,15 @@ th:first-child, td:first-child { text-align: left; }
 th { color: var(--muted); font-weight: 600; }
 .total-row td { font-weight: 700; }
 
-/* Per-room share */
-.room-share { padding: 18px 0 14px; margin: 0; border-bottom: 1.5px dotted #D9CCB8; }
+/* Per-room share: the main thing the landlord does with the result */
+.share-panel { margin: 32px 0 0; padding-top: 18px; border-top: 4px solid var(--line-green); }
+.share-title { margin: 0 0 6px; font-size: 1.6rem; font-weight: 800; color: var(--ink); }
+.share-kwh { margin: 2px 0 0; font-size: .84rem; color: var(--muted); }
+.room-share { padding: 16px 0 14px; margin: 0; border-bottom: 1.5px dotted #D9CCB8; }
 .room-share .share-head .name { display: inline-flex; align-items: center; gap: 10px; }
 .room-share .share-head .name::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--room-color, var(--brand)); flex: none; }
 .room-share .share-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; font-size: 1.08rem; margin: 0; }
-.room-share .share-head .money { font-size: 1.85rem; font-weight: 800; white-space: nowrap; letter-spacing: -.01em; }
+.room-share .share-head .money { font-size: 2.4rem; font-weight: 800; white-space: nowrap; letter-spacing: -.01em; }
 .room-share details { margin: 6px 0 0; }
 textarea { width: 100%; min-height: 200px; font: inherit; font-size: 15px; line-height: 1.55; padding: 10px; border: 1.5px solid #D9CCB8; border-radius: 12px; background: #FCF9F4; color: var(--ink); }
 .room-link { font-size: 13px; min-height: 40px; color: var(--muted); margin-top: 8px; }
@@ -272,21 +276,7 @@ dl.summary dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: a
 .hero { position: relative; margin-top: 12px; padding: 12px 0 4px; border-top: 3px double #24201B; }
 .hero-label { margin: 0; font-weight: 700; letter-spacing: .1em; }
 .hero-amount { font-size: 3rem; font-weight: 800; line-height: 1.1; margin: 0 0 6px; letter-spacing: -.02em; }
-.reconcile { margin: 0; font-size: .8rem; color: var(--muted); max-width: 62%; overflow-wrap: anywhere; }
-
-/* Ink stamp: teal for legal, vermilion for over the cap. Pressed on at a tilt, a bit uneven like real ink. */
-.stamp {
-  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
-  width: 116px; height: 116px; border-radius: 50%; padding: 8px; text-align: center;
-  border: 4px double currentColor; transform: rotate(-12deg); opacity: .9;
-  font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-  mix-blend-mode: multiply;
-}
-.hero .stamp { position: absolute; right: -2px; top: 2px; }
-.stamp.legal { color: #1A7A60; }
-.stamp.over { color: #C0392B; transform: rotate(9deg); }
-.stamp-title { font-size: 1.15rem; font-weight: 900; letter-spacing: .12em; border-top: 2px solid; border-bottom: 2px solid; padding: 0 2px; line-height: 1.5; }
-.stamp-sub { font-size: .62rem; font-weight: 700; line-height: 1.25; margin-top: 3px; }
+.reconcile { margin: 0; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
 
 .panel { margin: 40px 0 0; padding: 0; }
 .section-title { margin: 0 0 6px; font-size: 1.4rem; font-weight: 800; color: var(--ink); }
@@ -299,7 +289,7 @@ dl.summary dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: a
 .room-lines { list-style: none; padding: 0; margin: 6px 0 0; font-size: .84rem; }
 .room-lines li { padding: 6px 0; border-bottom: 1px dotted #CFC3B1; overflow-wrap: anywhere; }
 .room-lines li:last-child { border-bottom: 0; }
-.tenant-stamp { display: flex; justify-content: flex-end; margin-top: 8px; }
+.over-warning { margin: 4px 0 10px; padding: 12px 14px; border-left: 6px solid #C0392B; border-radius: 12px; background: #FBEAE7; color: #8E2A1F; font-weight: 700; line-height: 1.5; }
 
 /* ── Billing period & history (item 6) ──────────────── */
 .period { border: 0; border-left: 3px solid var(--brand-soft); border-radius: 0; padding: 0 0 2px 14px; margin: 0 0 14px; min-width: 0; }
@@ -331,6 +321,7 @@ input[type="date"] { min-height: 48px; }
 .choices.three .choice { padding: 10px; }
 .verdict { margin: 12px 0 4px; font-size: 1.12rem; font-weight: 800; line-height: 1.45; }
 .verdict.over, .verdict.likelyOver { color: #B03A2E; }
+.verdict.over { padding: 12px 14px; border-left: 6px solid #C0392B; border-radius: 12px; background: #FBEAE7; color: #8E2A1F; }
 .verdict.legal, .verdict.likelyLegal { color: var(--brand-ink); }
 .compare { width: 100%; height: auto; display: block; margin: 6px 0; }
 .compare .bar-label { font-size: 13px; font-weight: 700; fill: var(--ink); }
@@ -340,7 +331,6 @@ input[type="date"] { min-height: 48px; }
 .compare .bar-cap { fill: #9C8C76; }
 .compare .bar-lo { fill: #9C8C76; }
 .hero-amount.small { font-size: 1.6rem; }
-.stamp.maybe { color: #6B6158; transform: rotate(-4deg); }
 .lease-note { font-size: .84rem; border-left: 3px solid #CFC3B1; padding: 2px 0 2px 10px; margin: 12px 0 0; }
 .landlord-cta { padding-top: 32px; border-top: 1.5px dotted #D9CCB8; }
 .landlord-cta .lead { margin-bottom: 4px; }
@@ -356,6 +346,5 @@ footer { color: var(--muted); font-size: .84rem; margin: 56px 2px 0; border-top:
   .progress .label { font-size: .7rem; }
   .hero-amount { font-size: 2.4rem; }
   h2 { font-size: 1.42rem; }
-  .stamp { width: 96px; height: 96px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

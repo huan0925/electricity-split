@@ -34,7 +34,7 @@ test('price and usage alone give an instant range verdict and a polite request f
   type('price', '5');
   type('usage', '250');
   assert.match(out(), /很可能超過上限，要看帳單才能確定/);
-  assert.ok($('#checkResult .stamp.maybe'));
+  assert.equal($('#checkResult .stamp'), null);
   assert.match($('#landlordMsg').value, /方便拍給我看一下嗎/);
   assert.ok($('#checkResult svg.compare'));
 });
@@ -48,8 +48,8 @@ test('adding total kWh estimates the bill; typing the real amount gives the exac
   assert.equal($('[name="billAmount"]').classList.contains('auto'), false);
   assert.match(out(), /每度 5 元，超過這期合法上限 2\.26 元/);
   assert.match(out(), /這期約多付\$683/);
-  assert.ok($('#checkResult .stamp.over'));
-  assert.match($('#checkResult .stamp').textContent, /超過上限.*每度多收 2\.7313 元/);
+  assert.equal($('#checkResult .stamp'), null);
+  assert.equal($('#checkResult .verdict.over').textContent, '注意：每度 5 元，超過這期合法上限 2.26 元');
 });
 
 test('the lease choice changes the note and the message', () => {
@@ -71,9 +71,10 @@ test('message: LINE button carries exactly the message; copy works; it links the
   assert.equal(copied.at(-1), msg);
 });
 
-test('a legal price shows the legal stamp and no message to the landlord', () => {
+test('a legal price shows no stamp and no message to the landlord', () => {
   type('price', '2.26');
-  assert.ok($('#checkResult .stamp.legal'));
+  assert.equal($('#checkResult .stamp'), null);
+  assert.equal($('#checkResult .verdict.legal').textContent, '每度 2.26 元，沒有超過這期合法上限 2.26 元');
   assert.match(out(), /沒有超過這期合法上限 2\.26 元/);
   assert.equal($('#landlordMsg'), null);
   assert.match($('#checkLink').value, /#c=1&p=2\.26&/);

@@ -49,10 +49,6 @@ export async function copy(text, box, status, done = '已複製，貼到 LINE �
   }
 }
 
-/** The receipt's ink stamp. `kind` is 'legal' (teal), 'over' (vermilion) or 'maybe' (grey, bill needed). */
-export const stampEl = (kind, title, sub) => h('div', { class: `stamp ${kind}`, role: 'img', 'aria-label': `${title}：${sub}` },
-  h('span', { class: 'stamp-title' }, title), h('span', { class: 'stamp-sub' }, sub));
-
 export const receiptHead = (title, sub) => h('header', { class: 'receipt-head' },
   s('svg', { class: 'receipt-logo', viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false' },
     s('path', { d: 'M6 22 24 7l18 15v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3Z' }),
