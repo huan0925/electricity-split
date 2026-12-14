@@ -152,8 +152,12 @@ test('each room gets its own LINE message and link, and the combined message sta
   assert.match(msg, /^115年10–11月 電費：B\n應繳：\$624/);
   assert.doesNotMatch(msg, /\$510|\$681/);
   const link = b.querySelector('.room-link').value;
-  assert.ok(link.startsWith('https://example.test/#v=1&'));
+  assert.ok(link.startsWith('https://example.test/#v=2&'));
   assert.ok(msg.includes(`明細：${link}`));
+  // The building bill stays with the landlord: not in the tenant's message, not in their link.
+  assert.doesNotMatch(msg, /1,815|800 度|台電帳單：|平均電價：/);
+  assert.doesNotMatch(link, /[?&#](tb|tk)=/);
+  assert.match(msg, /^每度電價：2\.2688 元/m);
   assert.ok($('#lineAll').value.includes('【A】$510'));
 
   [...b.querySelectorAll('button')].find((x) => x.textContent.includes('複製訊息')).click();
@@ -239,6 +243,41 @@ test('LINE buttons open LINE share with exactly the copied message', () => {
   assert.equal(url.origin + url.pathname, 'https://line.me/R/share');
   assert.equal(url.searchParams.get('text'), card.querySelector('textarea').value);
   assert.equal(new URL($('.combined a.line-btn').href).searchParams.get('text'), $('#lineAll').value);
+});
+
+/** Clicks a LINE button; returns whether the link's own navigation was cancelled. */
+function clickLine(a) {
+  let prevented = null;
+  const spy = (e) => { prevented = e.defaultPrevented; e.preventDefault(); }; // jsdom cannot navigate
+  doc.addEventListener('click', spy, { once: true });
+  a.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  return prevented;
+}
+
+test('on a phone, LINE buttons open the share sheet with the message (Web Share API)', async () => {
+  const shared = [];
+  window.matchMedia = (q) => ({ matches: q === '(pointer: coarse)' });
+  window.navigator.share = async (data) => { shared.push(data); };
+  try {
+    const card = doc.querySelectorAll('#results .room-share')[1];
+    assert.equal(clickLine(card.querySelector('a.line-btn')), true, 'no new tab to LINE\'s web page');
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(shared, [{ text: card.querySelector('textarea').value }]);
+  } finally {
+    delete window.matchMedia;
+    delete window.navigator.share;
+  }
+});
+
+test('on a desktop, LINE buttons follow line.me/R/share in a new tab', () => {
+  window.navigator.share = async () => { throw new Error('must not be called'); };
+  try {
+    const a = $('.room-share a.line-btn');
+    assert.equal(a.getAttribute('target'), '_blank');
+    assert.equal(clickLine(a), false);
+  } finally {
+    delete window.navigator.share;
+  }
 });
 
 test('bill amount auto-fills from total kWh, follows season and months, and can be overridden', () => {

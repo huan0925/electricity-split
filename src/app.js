@@ -11,7 +11,7 @@ import { loadHistory, saveEntry, deleteEntry, entryFrom, nextPeriodSeed, usageSe
 import {
   roomShareData, shareUrl, roomView, decodeShare, isShareHash, formatRoomMessage, roomTitleText, roomDetailLines,
 } from './share.js';
-import { h, s, icon, copy, lineShareUrl, pageBase, receiptHead, today } from './dom.js';
+import { h, s, icon, copy, lineButton, pageBase, receiptHead, today } from './dom.js';
 
 const form = document.getElementById('form');
 const roomsEl = document.getElementById('rooms');
@@ -352,14 +352,14 @@ function renderResult(raw) {
   const status = h('p', { class: 'copy-status', role: 'status' });
   resultsEl.append(h('section', { class: 'share-panel', 'aria-labelledby': 'shareTitle' },
     h('h3', { class: 'share-title', id: 'shareTitle' }, '傳給每位房客'),
-    h('p', { class: 'hint' }, '每間只看得到自己的金額、度數和算式。按「用 LINE 傳給」選房客就能送出；連結打開是一張清楚的收據，資料都在連結裡，不會存到任何伺服器。'),
+    h('p', { class: 'hint' }, '每間只看得到自己的度數、公共分攤、每度價格和金額，看不到台電帳單總額。按「用 LINE 傳給」選房客就能送出；連結打開是一張清楚的收據，資料都在連結裡，不會存到任何伺服器。'),
     ...r.rooms.map((_, i) => renderRoomShare(r, i, raw.periodLabel)),
     h('div', { class: 'combined' },
     h('h3', { class: 'section-title' }, '全部房間合併成一則'),
     h('p', { class: 'hint' }, '所有房間的明細在同一則訊息，適合房客群組或自己留存。'),
     h('div', { class: 'btn-row' },
       h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '一鍵複製'),
-      h('a', { class: 'btn line-btn', href: lineShareUrl(text), target: '_blank', rel: 'noopener' }, '用 LINE 傳')),
+      lineButton(text, '用 LINE 傳')),
     status,
     h('details', {}, h('summary', {}, '預覽合併訊息'), box),
   )));
@@ -480,7 +480,7 @@ function renderRoomShare(r, i, periodLabel) {
     h('p', { class: 'share-head' }, h('span', { class: 'name' }, view.room.name), h('span', { class: 'money' }, fmtMoney(view.room.amount))),
     h('p', { class: 'share-kwh' }, `自用 ${fmtInt(view.room.kwh)} 度 ＋ 公共 ${publicShareText(view)} 度`),
     h('div', { class: 'btn-row' },
-      h('a', { class: 'btn line-btn', href: lineShareUrl(text), target: '_blank', rel: 'noopener' }, `用 LINE 傳給 ${view.room.name}`),
+      lineButton(text, `用 LINE 傳給 ${view.room.name}`),
       h('button', { type: 'button', class: 'primary', onclick: () => copy(text, box, status) }, '複製訊息'),
       h('button', { type: 'button', class: 'secondary', onclick: () => copy(link, linkBox, status, '已複製連結。') }, '複製連結'),
     ),
@@ -519,9 +519,6 @@ function renderTenant() {
       receiptHead('房東傳來的電費明細', v.periodLabel || '本期電費'),
       h('h2', { class: 'receipt-room' }, roomTitleText(v)),
       h('p', { class: 'amount' }, h('span', {}, '應繳 '), h('strong', {}, fmtMoney(v.room.amount))),
-      v.mode === 'custom' && v.compliance.overcharge && h('p', { class: 'over-warning', role: 'alert' },
-        `注意：這期每度 ${fmtCents(v.priceCents)} 元，超過台電當期每度平均電價 ${avgPriceText(v)} 元（合法上限），`
-        + `每度多收 ${fmtRatio(v.compliance.excessNum, v.compliance.excessDen, 4)} 元。113年7月15日起簽訂的租約適用此上限。`),
       h('div', { class: 'split-viz', style: `--room-color:${roomColor(0)}` },
         h('div', { class: 'meter', 'aria-hidden': 'true' },
           h('span', { class: 'own', style: `width:${pct(v.room.kwh, eff)}` }),

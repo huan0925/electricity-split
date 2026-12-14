@@ -32,6 +32,27 @@ export const icon = (name, cls = 'icon') => s('svg', { class: cls, viewBox: '0 0
 /** LINE's official share URL: opens LINE's friend/group picker with the text filled in. */
 export const lineShareUrl = (text) => `https://line.me/R/share?text=${encodeURIComponent(text)}`;
 
+const isTouch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+
+/**
+ * A "用 LINE 傳" link. On a phone it opens the system share sheet (Web Share API), where LINE is one tap.
+ * Without Web Share, a phone follows line.me/R/share in the same tab: opened in a new tab, the app often
+ * does not catch it and the browser lands on LINE's web page instead. Desktop opens it in a new tab.
+ */
+export function lineButton(text, label, attrs = {}) {
+  const url = lineShareUrl(text);
+  return h('a', { class: 'btn line-btn', href: url, target: '_blank', rel: 'noopener', ...attrs, onclick: (e) => {
+    if (!isTouch()) return;
+    e.preventDefault();
+    const data = { text };
+    if (typeof navigator.share === 'function' && (navigator.canShare?.(data) ?? true)) {
+      navigator.share(data).catch((err) => { if (err?.name !== 'AbortError') location.href = url; });
+    } else {
+      location.href = url;
+    }
+  } }, label);
+}
+
 export const pageBase = () => `${location.origin}${location.pathname}`;
 
 /** Copies text; falls back to selecting `box` (opening its <details>) so the user can long-press copy. */

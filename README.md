@@ -17,11 +17,15 @@ then enter the room readings and read the result.
   rates (summer / non-summer, monthly / bimonthly). Type over it when the real bill differs.
 - **Public electricity**: public kWh fills in as total − rooms, or enter it from a public meter (then the
   total is rooms + public). It is split equally among the rooms and included in every room's amount.
-- **Per-room sharing**: each room gets its own LINE message (only that room's amount, kWh, public share
-  and calculation) and its own link. The link carries that room's bill in the URL fragment (`#v=1&…`), so
+- **Per-room sharing**: each room gets its own LINE message (only that room's own kWh, public share,
+  per-kWh price and amount) and its own link. The whole-building Taipower bill stays with the landlord:
+  it is in neither the message nor the link. The link carries that room's bill in the URL fragment
+  (`#v=2&…`; Taipower mode sends the price as a reduced fraction, never the bill total or building kWh), so
   the tenant opens it and sees only their bill; nothing is stored on a server, and the fragment is not
-  sent to the host. The page recomputes the amount from the link and rejects hand-edited links. The
-  combined message with every room is still there.
+  sent to the host. The page recomputes the amount from the link and rejects hand-edited links. Older
+  `#v=1` links still open, without the bill they carried. The combined message with every room is still
+  there. On a phone, 「用 LINE 傳」 opens the system share sheet (Web Share API); without it, the phone
+  follows `line.me/R/share` in the same tab so the LINE app picks it up.
 - **Billing period on a calendar**: pick the start and end dates; 單月／雙月, 夏月／非夏月 and the period
   name follow from them. A period crossing 6/1 or 10/1 shows how many days fall in each season.
 - **History on this device only**: 「存下這期」 keeps the readings and amounts in the browser's localStorage

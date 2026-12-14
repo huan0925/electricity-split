@@ -6,7 +6,7 @@ import {
 } from './checker.js';
 import { fmtMoney } from './message.js';
 import { seasonForMonth } from './rates.js';
-import { h, s, copy, lineShareUrl, pageBase, receiptHead, today } from './dom.js';
+import { h, s, copy, lineButton, pageBase, receiptHead, today } from './dom.js';
 import { toInt } from './form.js';
 
 const form = document.getElementById('checkForm');
@@ -114,7 +114,7 @@ function render() {
       h('p', { class: 'hint' }, '語氣是詢問、不是指責，附上你的算法。可以先看過、改成你習慣的說法再傳。'),
       box,
       h('div', { class: 'btn-row' },
-        h('a', { class: 'btn line-btn', id: 'msgLine', href: lineShareUrl(msg), target: '_blank', rel: 'noopener' }, '用 LINE 傳給房東'),
+        lineButton(msg, '用 LINE 傳給房東', { id: 'msgLine' }),
         h('button', { type: 'button', class: 'primary', onclick: () => copy(msg, box, status) }, '複製訊息')),
       status));
   }
@@ -128,7 +128,7 @@ function render() {
     h('p', { class: 'hint' }, '連結裡只有上面填的數字，打開就是同一份結果；不會存到任何伺服器。'),
     linkBox,
     h('div', { class: 'btn-row' },
-      h('a', { class: 'btn line-btn', id: 'shareLine', href: lineShareUrl(share), target: '_blank', rel: 'noopener' }, '用 LINE 分享給朋友'),
+      lineButton(share, '用 LINE 分享給朋友', { id: 'shareLine' }),
       h('button', { type: 'button', class: 'secondary', onclick: () => copy(link, linkBox, status, '已複製連結。') }, '複製連結')),
     status));
 

@@ -33,7 +33,9 @@ test('shared link shows only that room, with no calculator and no other rooms', 
   assert.match(text, /應繳 \$624/);
   assert.match(text, /電表 500 → 750，自用 250 度/);
   assert.match(text, /每間 25 度/);
-  assert.match(text, /\(250 \+ 25\) 度 × \$1,815 ÷ 800 度 = 623\.91 → \$624（尾差 \+1）/);
+  assert.match(text, /每度電價：2\.2688 元（依台電帳單每度平均電價分攤，未加價）/);
+  assert.match(text, /\(250 \+ 25\) 度 × 2\.2688 元 ≈ 623\.91 → \$624（尾差 \+1）/);
+  assert.doesNotMatch(text, /1,815|800 度|台電帳單：|約 \$/, 'no whole-building bill or estimate');
   assert.doesNotMatch(text, /\$510|\$681/);
   assert.match(text, /你的用電 250 度 ＋ 公共分攤 25 度/);
   assert.match($('.verified').textContent, /已自動核對/);
@@ -55,7 +57,7 @@ test('a tampered link shows an error, never a bill', () => {
   assert.doesNotMatch($('#tenant').textContent, /應繳/);
 });
 
-test('an over-cap custom-price link shows a clear warning, no stamp', () => {
+test('a custom-price link shows the landlord\'s price only; the cap check stays with the landlord', () => {
   const over = computeSplit({
     months: 2, season: 'nonSummer', totalKwh: 800, billAmount: 1815, publicKwh: null, mode: 'custom',
     custom: { pricing: 'flat', flat: '5', summer: '', nonSummer: '' },
@@ -64,8 +66,11 @@ test('an over-cap custom-price link shows a clear warning, no stamp', () => {
   assert.ok(over.ok);
   window.location.hash = new URL(shareUrl('https://example.test/es/', roomShareData(over, 0))).hash;
   window.dispatchEvent(new window.HashChangeEvent('hashchange'));
-  assert.equal($('#tenant .stamp'), null);
-  assert.match($('#tenant .over-warning').textContent, /^注意：這期每度 5 元，超過台電當期每度平均電價 2\.2688 元（合法上限），每度多收 2\.7313 元/);
+  const text = $('#tenant').textContent;
+  assert.match(text, /每度收費：5 元（房東自訂，全年同價）/);
+  assert.match(text, /\(200 \+ 25\) 度 × 5 元 = 1,125 → \$1,125/);
+  assert.equal($('#tenant .over-warning'), null);
+  assert.doesNotMatch(text, /1,815|2\.2688|上限|台電帳單：/);
 });
 
 test('clearing the fragment returns to the calculator', () => {
